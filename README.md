@@ -80,13 +80,12 @@ any static server, but `/writing/` only exists after a Jekyll build.
 
 ## Notes
 
-- Type is **Bricolage Grotesque** (loaded from Google Fonts, as in the deck),
-  with **Noto Kufi Arabic** for the Arabic text.
+- Type: **Newsreader** for English (self-hosted in `/fonts`) and **Amiri**
+  for Arabic (Google Fonts). The font follows the nearest `lang`/`data-lang`.
 - Colors are taken from the deck's XML: paper `#EDE8E5`, body ink `#242424`,
   and the deck's amber `#FFA51F`. Headings and labels on paper use a darker
   amber, `#A85A00` (`--accent-text`), because `#FFA51F` on paper is too low in
   contrast to read; the bright amber stays for accents and dark backgrounds.
-- Arabic posts: **Noto Kufi Arabic** for titles, **Noto Naskh Arabic** for text.
 - Images are lazy-loaded below the fold and open in a lightbox with captions
   drawn from their alt text.
 - The gallery photos came from the "Top photos" Google Drive folder. 15 of the
