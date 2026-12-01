@@ -143,10 +143,10 @@
 
   /* ---------- Drawing ---------- */
 
-  // English in Bricolage Grotesque, Arabic in Amiri; each falls back per glyph
+  // English in Newsreader, Arabic in Amiri; each falls back per glyph
   // for words in the other script (see styles.css --latin / --ar-stack).
-  const EN_FONT = '"Bricolage Grotesque", "Amiri", Arial, sans-serif';
-  const AR_FONT = '"Bricolage Letters", "Amiri", "Geeza Pro", serif';
+  const EN_FONT = '"Newsreader", "Amiri", Georgia, serif';
+  const AR_FONT = '"Newsreader Letters", "Amiri", "Geeza Pro", serif';
 
   function fontFor(rtl, size) {
     return rtl
@@ -924,10 +924,10 @@
   function fontsReady() {
     if (!document.fonts || !document.fonts.load) return Promise.resolve();
     return Promise.all([
-      document.fonts.load('400 40px "Bricolage Grotesque"'),
-      document.fonts.load('700 40px "Bricolage Grotesque"'),
-      document.fonts.load('400 40px "Bricolage Letters"'),
-      document.fonts.load('700 40px "Bricolage Letters"'),
+      document.fonts.load('400 40px "Newsreader"'),
+      document.fonts.load('700 40px "Newsreader"'),
+      document.fonts.load('400 40px "Newsreader Letters"'),
+      document.fonts.load('700 40px "Newsreader Letters"'),
       document.fonts.load('400 40px "Amiri"', 'ابت'),
       document.fonts.load('700 40px "Amiri"', 'ابت'),
     ]).catch(() => {});
@@ -967,7 +967,7 @@
     '.sk-arrow{fill:none;stroke:#A85A00;stroke-width:1.8;stroke-linecap:round;marker-end:url(#zm-arrow)}' +
     '.sk-cut{fill:none;stroke:#C0392B;stroke-width:2.2;stroke-dasharray:5 4;stroke-linecap:round}' +
     '.sk-scissors circle,.sk-scissors path{fill:none;stroke:#C0392B;stroke-width:1.5;stroke-linecap:round}' +
-    '.sk-label{fill:#A85A00;font:700 12px ' + (ar ? '"Amiri","Geeza Pro",serif' : '"Bricolage Grotesque",Arial,sans-serif') + ';text-anchor:middle;dominant-baseline:middle}' +
+    '.sk-label{fill:#A85A00;font:700 12px ' + (ar ? '"Amiri","Geeza Pro",serif' : '"Newsreader",Georgia,serif') + ';text-anchor:middle;dominant-baseline:middle}' +
     '.sk-small{font-size:10px;fill:#6b6259}.sk-note{font-size:10.5px}' +
     '.sk-cut-label{fill:#C0392B;font-size:8.5px;paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}' +
     '[data-lang]{display:none}[data-lang="' + (ar ? 'ar' : 'en') + '"]{display:inline}' +

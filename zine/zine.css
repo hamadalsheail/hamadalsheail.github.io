@@ -13,7 +13,7 @@
   color: var(--accent-text);
   font-size: clamp(2rem, 1.4rem + 2.6vw, 3.4rem);
   font-weight: 700;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.012em;
   line-height: 1.05;
 }
 .zm-intro p {
@@ -326,7 +326,7 @@ html[dir="rtl"] .zp-start-ico { transform: scaleX(-1); }
   margin: 0 0 1rem;
   color: var(--accent-text);
   font-size: clamp(1.4rem, 1.1rem + 1vw, 1.9rem);
-  letter-spacing: -0.02em;
+  letter-spacing: -0.006em;
   line-height: 1.1;
 }
 .zm-adv-lead { margin: 0 0 1rem; color: var(--ink-soft); max-width: 44rem; }
@@ -389,7 +389,7 @@ html[dir="rtl"] .zp-start-ico { transform: scaleX(-1); }
 .zm-dialog::backdrop { background: rgba(20, 18, 17, 0.55); }
 .zm-small { width: min(26rem, calc(100vw - 2rem)); }
 .zm-dlg-head { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; }
-.zm-dlg-head h2 { margin: 0; color: var(--accent-text); font-size: 1.35rem; letter-spacing: -0.02em; }
+.zm-dlg-head h2 { margin: 0; color: var(--accent-text); font-size: 1.35rem; letter-spacing: -0.006em; }
 .zm-close {
   margin-inline-start: auto;
   width: 2rem;
