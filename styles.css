@@ -821,7 +821,8 @@ html[lang="ar"] .landing-foot { font-family: var(--arabic); }
 }
 
 .post-cover { margin-bottom: clamp(2rem, 4vw, 3rem); cursor: zoom-in; }
-.post-cover img { aspect-ratio: 16 / 10; object-fit: cover; }
+/* Cover keeps its own shape; tall covers are capped to the screen height. */
+.post-cover img { width: auto; max-width: 100%; max-height: 85vh; margin-inline: auto; }
 
 .post-body { font-size: calc(1em * var(--post-scale, 1)); }
 .post-body > :first-child { margin-top: 0; }
