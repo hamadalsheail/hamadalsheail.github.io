@@ -382,7 +382,7 @@
     for (const form of ['', '_prepared']) {
       const read = reader(form);
       const has = { '100g': hasAny(read, '100g'), serving: hasAny(read, 'serving') };
-      if (has['100g'] || has.serving) return { read, has, prepared: form !== '' };
+      if (has['100g'] || has.serving) return { read, has, serving, prepared: form !== '' };
     }
     return null;
   }
@@ -390,25 +390,29 @@
   // Values that cannot be true, whatever the product. Small margins allow for
   // rounding; 100 ml of a dense liquid such as honey can weigh about 145 g.
   function impossible(facts, unit) {
-    const at = (key) => facts.read(key, '100g');
+    // Products with per-serving values only are scaled to 100 when the serving's
+    // weight is known. When it is not, only the checks between values can run.
+    const per = facts.has['100g'] ? '100g' : 'serving';
+    const scale = per === '100g' ? 1 : facts.serving > 0 ? 100 / facts.serving : 0;
+    const at = (key) => facts.read(key, per);
     const most = unit === 'ml' ? 150 : 100;
     const found = [];
     for (const [key, measure, en, ar] of [...MAIN, ...OTHERS]) {
       const value = at(key);
       if (value === null) continue;
       if (value < 0) found.push([en + ': below zero.', ar + ': القيمة أقل من صفر.']);
-      else if (measure !== 'kcal' && value > most) {
+      else if (measure !== 'kcal' && value * scale > most) {
         found.push([en + ': more than ' + most + ' g per 100 ' + unit + '.', ar + ': أكثر من ' + most + ' غ لكل 100 ' + UNIT_AR[unit] + '.']);
       }
     }
     const [protein, fat, carbs, saturated, sugars] = ['proteins', 'fat', 'carbohydrates', 'saturated-fat', 'sugars'].map(at);
-    if (!found.length && protein + fat + carbs > most + 3) {
+    if (!found.length && (protein + fat + carbs) * scale > most + 3) {
       found.push(['Protein, fats and carbs add up to more than ' + most + ' g per 100 ' + unit + '.', 'مجموع البروتين والدهون والكربوهيدرات أكثر من ' + most + ' غ لكل 100 ' + UNIT_AR[unit] + '.']);
     }
     if (saturated !== null && fat !== null && saturated > fat + 0.5) found.push(['Saturated fat is more than the total fats.', 'الدهون المشبعة أكثر من مجموع الدهون.']);
     if (sugars !== null && carbs !== null && sugars > carbs + 0.5) found.push(['Sugars are more than the total carbs.', 'السكريات أكثر من مجموع الكربوهيدرات.']);
     // Pure fat, the richest food there is, has about 900 kcal per 100 g.
-    if (at('energy-kcal') > 910 * (most / 100)) found.push(['Calories are higher than any food can have.', 'السعرات الحرارية أعلى مما يمكن لأي غذاء.']);
+    if (at('energy-kcal') * scale > 910 * (most / 100)) found.push(['Calories are higher than any food can have.', 'السعرات الحرارية أعلى مما يمكن لأي غذاء.']);
     return found;
   }
 
