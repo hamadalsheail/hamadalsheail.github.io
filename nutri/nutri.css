@@ -1,4 +1,4 @@
-/* Food Scanner. Uses the site tokens from styles.css. */
+/* Nutri Scanner. Uses the site tokens from styles.css. */
 
 .nutri-page { min-height: 100vh; }
 
@@ -32,6 +32,11 @@
 .nu-btn-quiet, #nu-retry:not([hidden]) + #nu-next { color: var(--ink); background: transparent; border-color: var(--ink); }
 .nu-btn-quiet:hover, #nu-retry:not([hidden]) + #nu-next:hover { background: var(--hover-deep); }
 .nu-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+
+.nu .nu-note {
+  padding-inline-start: 0.9rem;
+  border-inline-start: 3px solid var(--accent);
+}
 
 /* ---------- Camera ---------- */
 
