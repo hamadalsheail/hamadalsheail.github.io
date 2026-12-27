@@ -1,8 +1,8 @@
 // Nutri Scanner: camera -> barcode -> Open Food Facts lookup -> A-E score.
-// The score is the grade stored in the database; nothing is calculated here.
+// The score and the points behind it come from the database; nothing is scored here.
 (function () {
   const API = 'https://world.openfoodfacts.org/api/v2/product/';
-  const FIELDS = 'product_name,product_name_ar,product_name_en,brands,quantity,nutrition_grades';
+  const FIELDS = 'product_name,product_name_ar,product_name_en,brands,quantity,nutrition_grades,nutriscore_data,nutriments,serving_size,serving_quantity,serving_quantity_unit,product_quantity_unit';
   const FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e'];
   const SCAN_EVERY_MS = 150;
   const LOOKUP_TIMEOUT_MS = 12000;
@@ -28,8 +28,58 @@
     noScanner: ['The barcode scanner did not load. Check your connection and reload the page.', 'لم يُحمَّل ماسح الباركود. تحقّق من اتصالك ثم أعد تحميل الصفحة.'],
     unnamed: ['Unnamed product', 'منتج بلا اسم'],
     score: ['Score', 'التقييم'],
+    noFacts: ['The database has no nutrition facts for this product.', 'لا توجد حقائق تغذوية لهذا المنتج في قاعدة البيانات.'],
+    noServing: ['The database has no serving size for this product.', 'لا يوجد حجم حصة لهذا المنتج في قاعدة البيانات.'],
+    noPer100: ['The database has values per serving only.', 'لا توجد في قاعدة البيانات إلا قيم الحصة الواحدة.'],
+    prepared: ['Values are for the product as prepared.', 'القيم للمنتج بعد تحضيره.'],
+    wrong: ['These values cannot be right', 'هذه القيم لا يمكن أن تكون صحيحة'],
+    wrongAdvice: ['Use the label on the package. The score may be wrong too.', 'اعتمد على ملصق المنتج، فقد يكون التقييم خاطئًا أيضًا.'],
+    factsTitle: ['Nutrition Facts', 'الحقائق التغذوية'],
+    notListed: ['Not listed', 'غير مذكور'],
   };
 
+  // Protein, fat, carbs and fiber always come first, listed or not. The others
+  // show only when the database has them. [database key, unit, English, Arabic]
+  const MAIN = [
+    ['proteins', 'g', 'Protein', 'البروتين'],
+    ['fat', 'g', 'Fats', 'الدهون'],
+    ['carbohydrates', 'g', 'Carbs', 'الكربوهيدرات'],
+    ['fiber', 'g', 'Fiber', 'الألياف'],
+  ];
+  const OTHERS = [
+    ['energy-kcal', 'kcal', 'Calories', 'السعرات الحرارية'],
+    ['saturated-fat', 'g', 'Saturated fat', 'الدهون المشبعة'],
+    ['trans-fat', 'g', 'Trans fat', 'الدهون المتحولة'],
+    ['cholesterol', 'mg', 'Cholesterol', 'الكوليسترول'],
+    ['sugars', 'g', 'Sugars', 'السكريات'],
+    ['salt', 'g', 'Salt', 'الملح'],
+    ['sodium', 'mg', 'Sodium', 'الصوديوم'],
+    ['calcium', 'mg', 'Calcium', 'الكالسيوم'],
+    ['iron', 'mg', 'Iron', 'الحديد'],
+    ['potassium', 'mg', 'Potassium', 'البوتاسيوم'],
+    ['vitamin-a', 'µg', 'Vitamin A', 'فيتامين A'],
+    ['vitamin-c', 'mg', 'Vitamin C', 'فيتامين C'],
+    ['vitamin-d', 'µg', 'Vitamin D', 'فيتامين D'],
+  ];
+  // The database stores every weight in grams.
+  const PER_GRAM = { g: 1, mg: 1e3, 'µg': 1e6, kcal: 1 };
+  const UNIT_AR = { g: 'غ', mg: 'ملغ', 'µg': 'مكغ', kcal: 'سعرة', ml: 'مل' };
+
+  // Parts of the score, by their id in the database's points list.
+  const SCORE_PARTS = {
+    energy: ['calories', 'السعرات الحرارية'],
+    energy_from_saturated_fat: ['saturated fat', 'الدهون المشبعة'],
+    saturated_fat_ratio: ['saturated fat', 'الدهون المشبعة'],
+    saturated_fat: ['saturated fat', 'الدهون المشبعة'],
+    sugars: ['sugars', 'السكريات'],
+    salt: ['salt', 'الملح'],
+    non_nutritive_sweeteners: ['sweeteners', 'المُحلّيات'],
+    proteins: ['protein', 'البروتين'],
+    fiber: ['fiber', 'الألياف'],
+    fruits_vegetables_legumes: ['fruit, vegetable or legume content', 'محتواه من الفواكه أو الخضار أو البقوليات'],
+  };
+
+  let basis = '100g'; // or 'serving'; kept between scans, so products compare alike
   let stream = null;
   let detector = null;
   let run = 0; // goes up on every start/stop, so late async work can see it is stale
@@ -189,8 +239,8 @@
       const scale = el('div', 'nu-scale');
       scale.setAttribute('role', 'img');
       scale.setAttribute('aria-label', MSG.score[window.siteLang() === 'en' ? 0 : 1] + ': ' + grade);
-      for (const letter of 'ABCDE') scale.append(el('span', letter === grade ? 'is-on' : '', letter));
-      nodes.push(scale);
+      for (const letter of 'ABCDE') scale.append(el('span', letter === grade ? 'is-on nu-g-' + letter.toLowerCase() : '', letter));
+      nodes.push(scale, whyLine(grade, product));
     } else {
       nodes.push(both('p', 'nu-msg', MSG.noScore));
     }
@@ -212,8 +262,231 @@
       });
       nodes.push(meta);
     }
-    nodes.push(codeLine(code));
+    nodes.push(codeLine(code), factsPanel(product));
     showResult(nodes);
+  }
+
+  /* ---------- Why this score ---------- */
+
+  function number(value) {
+    const digits = value >= 100 ? 0 : value >= 1 ? 1 : 2;
+    return String(Number(value.toFixed(digits)));
+  }
+
+  // The one or two parts that moved the score most, as text in both languages.
+  function topParts(parts) {
+    const known = (parts || []).filter((part) => part.points > 0 && SCORE_PARTS[part.id]);
+    known.sort((a, b) => b.points - a.points);
+    const picked = [];
+    for (const part of known) {
+      const names = SCORE_PARTS[part.id];
+      if (picked.length === 2 || part.points * 2 < known[0].points) break;
+      if (picked.some((p) => p.names[0] === names[0])) continue;
+      const amount = part.unit === 'g' && typeof part.value === 'number' ? number(part.value) : '';
+      picked.push({ names, amount });
+    }
+    if (!picked.length) return null;
+    return {
+      amounts: picked.some((p) => p.amount),
+      en: picked.map((p) => p.names[0] + (p.amount ? ' (' + p.amount + ' g)' : '')).join(' and '),
+      ar: picked.map((p) => p.names[1] + (p.amount ? ' (' + p.amount + ' غ)' : '')).join(' و'),
+    };
+  }
+
+  function whyText(grade, data, unit) {
+    if (!data || !data.components || String(data.grade).toUpperCase() !== grade) {
+      return ['The database does not explain this score.', 'لا توضّح قاعدة البيانات سبب هذا التقييم.'];
+    }
+    if (data.is_water) return ['It is plain water, the only drink that gets an A.', 'لأنه ماء، وهو المشروب الوحيد الذي ينال A.'];
+
+    const lost = topParts(data.components.negative);
+    const gained = topParts(data.components.positive);
+    if (!lost && !gained) {
+      return data.is_beverage && grade !== 'A'
+        ? ['Nothing counts against it, but only plain water gets an A among drinks.', 'لا شيء يُحسب عليه، لكن الماء وحده ينال A بين المشروبات.']
+        : ['Nothing counts against it.', 'لا شيء يُحسب عليه.'];
+    }
+
+    let en;
+    let ar;
+    if (grade === 'A' || grade === 'B') {
+      if (lost && gained) {
+        en = 'it gains points for ' + gained.en + ', which balance those lost for ' + lost.en + '.';
+        ar = 'يكسب نقاطًا بفضل ' + gained.ar + '، وهي توازن ما يخسره بسبب ' + lost.ar + '.';
+      } else if (gained) {
+        en = 'it gains points for ' + gained.en + ' and loses none.';
+        ar = 'يكسب نقاطًا بفضل ' + gained.ar + ' ولا يخسر شيئًا.';
+      } else {
+        en = 'it loses only a few points, mainly for ' + lost.en + '.';
+        ar = 'يخسر نقاطًا قليلة، وأغلبها بسبب ' + lost.ar + '.';
+      }
+    } else if (lost) {
+      const many = grade !== 'C';
+      en = 'it loses ' + (many ? 'many' : 'some') + ' points, mainly for ' + lost.en + (gained ? ', and gains only some back for ' + gained.en : '') + '.';
+      ar = 'يخسر ' + (many ? 'نقاطًا كثيرة' : 'بعض النقاط') + '، وأغلبها بسبب ' + lost.ar + (gained ? '، ولا يستعيد إلا بعضها بفضل ' + gained.ar : '') + '.';
+    } else {
+      return ['The database does not explain this score.', 'لا توضّح قاعدة البيانات سبب هذا التقييم.'];
+    }
+    if ((lost && lost.amounts) || (gained && gained.amounts)) {
+      return ['Per 100 ' + unit + ', ' + en, 'في كل 100 ' + UNIT_AR[unit] + ' ' + ar];
+    }
+    return [en[0].toUpperCase() + en.slice(1), ar];
+  }
+
+  function whyLine(grade, product) {
+    const [en, ar] = whyText(grade, product.nutriscore_data, scoreUnit(product));
+    const p = el('p', 'nu-why');
+    p.append(both('strong', '', ['Why ' + grade + '? ', 'لماذا ' + grade + '؟ ']), both('span', '', [en, ar]));
+    return p;
+  }
+
+  /* ---------- Nutrition facts ---------- */
+
+  function baseUnit(product) {
+    const unit = product.product_quantity_unit || product.serving_quantity_unit;
+    if (unit === 'ml' || unit === 'g') return unit;
+    return isDrink(product) ? 'ml' : 'g';
+  }
+
+  function isDrink(product) {
+    return Boolean(product.nutriscore_data && product.nutriscore_data.is_beverage);
+  }
+
+  // Drinks are scored per 100 ml, even when sold as a powder weighed in grams.
+  function scoreUnit(product) {
+    return isDrink(product) ? 'ml' : baseUnit(product);
+  }
+
+  // Returns read(key, basis): a number, or null when the database has no value.
+  function factReader(product) {
+    const values = product.nutriments || {};
+    const serving = Number(product.serving_quantity);
+    const stored = (name) => {
+      const value = values[name];
+      return value === undefined || value === null || value === '' || !Number.isFinite(Number(value)) ? null : Number(value);
+    };
+    const reader = (form) => function read(key, per) {
+      let value = stored(key + form + '_' + per);
+      if (value === null && per === 'serving' && serving > 0) {
+        const per100 = stored(key + form + '_100g');
+        if (per100 !== null) value = per100 * serving / 100;
+      }
+      if (value === null && key === 'energy-kcal') {
+        const kj = read('energy', per); // "energy" is always in kJ
+        if (kj !== null) value = kj / 4.184;
+      }
+      return value;
+    };
+    const hasAny = (read, per) => [...MAIN, ['energy-kcal']].some(([key]) => read(key, per) !== null);
+    // Powders and the like may only have values for the prepared product.
+    for (const form of ['', '_prepared']) {
+      const read = reader(form);
+      const has = { '100g': hasAny(read, '100g'), serving: hasAny(read, 'serving') };
+      if (has['100g'] || has.serving) return { read, has, prepared: form !== '' };
+    }
+    return null;
+  }
+
+  // Values that cannot be true, whatever the product. Small margins allow for
+  // rounding; 100 ml of a dense liquid such as honey can weigh about 145 g.
+  function impossible(facts, unit) {
+    const at = (key) => facts.read(key, '100g');
+    const most = unit === 'ml' ? 150 : 100;
+    const found = [];
+    for (const [key, measure, en, ar] of [...MAIN, ...OTHERS]) {
+      const value = at(key);
+      if (value === null) continue;
+      if (value < 0) found.push([en + ': below zero.', ar + ': القيمة أقل من صفر.']);
+      else if (measure !== 'kcal' && value > most) {
+        found.push([en + ': more than ' + most + ' g per 100 ' + unit + '.', ar + ': أكثر من ' + most + ' غ لكل 100 ' + UNIT_AR[unit] + '.']);
+      }
+    }
+    const [protein, fat, carbs, saturated, sugars] = ['proteins', 'fat', 'carbohydrates', 'saturated-fat', 'sugars'].map(at);
+    if (!found.length && protein + fat + carbs > most + 3) {
+      found.push(['Protein, fats and carbs add up to more than ' + most + ' g per 100 ' + unit + '.', 'مجموع البروتين والدهون والكربوهيدرات أكثر من ' + most + ' غ لكل 100 ' + UNIT_AR[unit] + '.']);
+    }
+    if (saturated !== null && fat !== null && saturated > fat + 0.5) found.push(['Saturated fat is more than the total fats.', 'الدهون المشبعة أكثر من مجموع الدهون.']);
+    if (sugars !== null && carbs !== null && sugars > carbs + 0.5) found.push(['Sugars are more than the total carbs.', 'السكريات أكثر من مجموع الكربوهيدرات.']);
+    // Pure fat, the richest food there is, has about 900 kcal per 100 g.
+    if (at('energy-kcal') > 910 * (most / 100)) found.push(['Calories are higher than any food can have.', 'السعرات الحرارية أعلى مما يمكن لأي غذاء.']);
+    return found;
+  }
+
+  function warning(problems) {
+    const box = el('div', 'nu-warn');
+    const list = el('ul');
+    for (const problem of problems) list.append(both('li', '', problem));
+    box.append(both('strong', '', MSG.wrong), list, both('p', '', MSG.wrongAdvice));
+    return box;
+  }
+
+  function amount(value, unit) {
+    const shown = unit === 'kcal' ? String(Math.round(value)) : number(value * PER_GRAM[unit]);
+    return unit === 'kcal' ? [shown, shown] : [shown + ' ' + unit, shown + ' ' + UNIT_AR[unit]];
+  }
+
+  function factRows(list, facts, per, main) {
+    const body = el('tbody', main ? 'nu-main' : '');
+    for (const [key, unit, en, ar] of list) {
+      const value = facts.read(key, per);
+      if (value === null && !main) continue;
+      const row = el('tr');
+      const name = both('th', '', [en, ar]);
+      name.scope = 'row';
+      row.append(name, value === null ? both('td', 'nu-none', MSG.notListed) : both('td', '', amount(value, unit)));
+      body.append(row);
+    }
+    return body;
+  }
+
+  function factsPanel(product) {
+    const panel = el('section', 'nu-nutrition');
+    const facts = factReader(product);
+    if (!facts) {
+      panel.append(both('p', 'nu-basis-note', MSG.noFacts));
+      return panel;
+    }
+
+    const unit = facts.prepared ? scoreUnit(product) : baseUnit(product);
+    const problems = impossible(facts, unit);
+    if (problems.length) panel.append(warning(problems));
+
+    const toggle = el('div', 'nu-basis');
+    const box = el('div', 'nu-facts');
+    const buttons = {
+      serving: both('button', '', ['Per serving', 'للحصة']),
+      '100g': both('button', '', ['Per 100 ' + unit, 'لكل 100 ' + UNIT_AR[unit]]),
+    };
+
+    function draw(per) {
+      for (const [key, button] of Object.entries(buttons)) button.setAttribute('aria-pressed', String(key === per));
+      const size = el('p');
+      if (per === 'serving') {
+        const text = product.serving_size || product.serving_quantity + ' ' + unit;
+        size.append(both('span', '', ['Serving size: ', 'حجم الحصة: ']), el('bdi', '', text));
+      } else {
+        size.append(both('span', '', ['Amount per 100 ' + unit, 'الكمية لكل 100 ' + UNIT_AR[unit]]));
+      }
+      const table = el('table');
+      table.append(factRows(MAIN, facts, per, true));
+      const others = factRows(OTHERS, facts, per, false);
+      if (others.childElementCount) table.append(others);
+      box.replaceChildren(both('h2', '', MSG.factsTitle), size, table);
+    }
+
+    for (const [key, button] of Object.entries(buttons)) {
+      button.type = 'button';
+      button.disabled = !facts.has[key];
+      button.addEventListener('click', () => { basis = key; draw(key); });
+      toggle.append(button);
+    }
+    panel.append(toggle);
+    if (!facts.has.serving) panel.append(both('p', 'nu-basis-note', MSG.noServing));
+    if (!facts.has['100g']) panel.append(both('p', 'nu-basis-note', MSG.noPer100));
+    if (facts.prepared) panel.append(both('p', 'nu-basis-note', MSG.prepared));
+    panel.append(box);
+    draw(facts.has[basis] ? basis : facts.has['100g'] ? '100g' : 'serving');
+    return panel;
   }
 
   /* ---------- Buttons ---------- */

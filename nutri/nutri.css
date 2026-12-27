@@ -1,6 +1,24 @@
 /* Nutri Scanner. Uses the site tokens from styles.css. */
 
-.nutri-page { min-height: 100vh; }
+.nutri-page {
+  min-height: 100vh;
+  /* Score colors: the site's amber at A, down to ink at E. */
+  --nu-a: #FFA51F; --nu-a-ink: #242424;
+  --nu-b: #CC8A33; --nu-b-ink: #242424;
+  --nu-c: #80592B; --nu-c-ink: #EDE8E5;
+  --nu-d: #554839; --nu-d-ink: #EDE8E5;
+  --nu-e: #242424; --nu-e-ink: #EDE8E5;
+}
+/* On the dark theme E is grey, because ink would vanish into the page. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .nutri-page { --nu-d: #6B5D4E; --nu-e: #4A4643; }
+}
+:root[data-theme="dark"] .nutri-page { --nu-d: #6B5D4E; --nu-e: #4A4643; }
+.nu-g-a { --g: var(--nu-a); --g-ink: var(--nu-a-ink); }
+.nu-g-b { --g: var(--nu-b); --g-ink: var(--nu-b-ink); }
+.nu-g-c { --g: var(--nu-c); --g-ink: var(--nu-c-ink); }
+.nu-g-d { --g: var(--nu-d); --g-ink: var(--nu-d-ink); }
+.nu-g-e { --g: var(--nu-e); --g-ink: var(--nu-e-ink); }
 
 .nu {
   max-width: 34rem;
@@ -29,9 +47,39 @@
 }
 .nu-btn:hover { background: #F29400; border-color: #F29400; }
 .nu-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
-.nu-btn-quiet, #nu-retry:not([hidden]) + #nu-next { color: var(--ink); background: transparent; border-color: var(--ink); }
-.nu-btn-quiet:hover, #nu-retry:not([hidden]) + #nu-next:hover { background: var(--hover-deep); }
+#nu-retry:not([hidden]) + #nu-next { color: var(--ink); background: transparent; border-color: var(--ink); }
+#nu-retry:not([hidden]) + #nu-next:hover { background: var(--hover-deep); }
 .nu-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+
+/* A to E, drawn as falling bars. */
+.nu-levels {
+  direction: ltr;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  align-items: end;
+  gap: 0.4rem;
+  list-style: none;
+  margin: 0 0 0.6rem;
+  padding: 0;
+  text-align: center;
+}
+.nu-levels b {
+  display: grid;
+  place-items: center;
+  height: 5rem;
+  margin-bottom: 0.3rem;
+  border-radius: 8px;
+  background: var(--g);
+  color: var(--g-ink);
+  font-size: 1.5rem;
+  line-height: 1;
+}
+.nu-levels .nu-g-b b { height: 4.4rem; }
+.nu-levels .nu-g-c b { height: 3.8rem; }
+.nu-levels .nu-g-d b { height: 3.2rem; }
+.nu-levels .nu-g-e b { height: 2.6rem; }
+.nu-levels span { font-size: calc(0.8rem * var(--sm)); color: var(--ink-soft); }
+.nu .nu-formula { color: var(--ink-soft); font-size: calc(0.85rem * var(--sm)); }
 
 .nu .nu-note {
   padding-inline-start: 0.9rem;
@@ -56,6 +104,25 @@
   border-radius: 8px;
 }
 
+.nu-close {
+  position: absolute;
+  top: 0.6rem;
+  inset-inline-end: 0.6rem;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(22, 20, 19, 0.72);
+  color: var(--light);
+  cursor: pointer;
+}
+.nu-close:hover { background: #161413; }
+.nu-close:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.nu-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
 /* ---------- Result ---------- */
 
 #nu-out { outline: none; margin-bottom: 1.5rem; }
@@ -74,9 +141,9 @@ html[dir="rtl"] .nu-scale { justify-content: flex-end; }
 .nu-scale .is-on {
   width: 5rem;
   height: 5rem;
-  border-color: var(--accent);
-  background: var(--accent);
-  color: #242424;
+  border-color: var(--g);
+  background: var(--g);
+  color: var(--g-ink);
   font-size: 3.2rem;
   font-weight: 700;
   line-height: 1;
@@ -86,6 +153,44 @@ html[lang="en"] .nu-scale .is-on { padding-top: 0.5rem; } /* Newsreader capitals
 .nu .nu-meta { margin: 0; color: var(--ink-soft); }
 .nu .nu-msg { margin: 0 0 0.75rem; font-size: 1.15rem; }
 .nu .nu-code { margin: 0.5rem 0 0; color: var(--ink-soft); font-size: calc(0.85rem * var(--sm)); }
+
+.nu .nu-why { margin: 0 0 1.25rem; }
+
+/* ---------- Nutrition facts ----------
+   Boxed like the panel printed on packages: heavy rules, bold names. */
+
+.nu-basis { display: flex; margin: 1.5rem 0 0.75rem; border: 1px solid var(--ink); border-radius: 999px; overflow: hidden; }
+.nu-basis button {
+  flex: 1;
+  min-height: 2.75rem;
+  padding: 0.3rem 0.8rem;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.nu-basis button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.nu-basis button:disabled { color: var(--ink-soft); cursor: default; opacity: 0.6; }
+.nu-basis button:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; }
+.nu .nu-basis-note { margin: 0 0 0.75rem; color: var(--ink-soft); font-size: calc(0.85rem * var(--sm)); }
+
+.nu-warn { margin-top: 1.5rem; padding: 0.8rem 1rem; border: 2px solid var(--accent); border-radius: 8px; }
+.nu-warn ul { margin: 0.3rem 0; padding-inline-start: 1.2rem; }
+.nu .nu-warn p { margin: 0; }
+
+.nu-facts { border: 2px solid var(--ink); padding: 0.5rem 0.8rem 0.7rem; }
+.nu-facts h2 { margin: 0; font-size: 1.9rem; font-weight: 800; line-height: 1.25; }
+.nu .nu-facts p { margin: 0; padding-bottom: 0.4rem; }
+.nu-facts table { width: 100%; border-collapse: collapse; }
+.nu-facts tbody { border-top: 8px solid var(--ink); }
+.nu-facts tbody + tbody { border-top-width: 4px; }
+.nu-facts tr + tr { border-top: 1px solid var(--rule); }
+.nu-facts th { padding: 0.35rem 0; text-align: start; font-weight: 400; }
+.nu-facts td { padding: 0.35rem 0; text-align: end; font-variant-numeric: tabular-nums; }
+.nu-facts .nu-main th, .nu-facts .nu-main td { font-size: 1.15rem; font-weight: 700; }
+.nu-facts .nu-main .nu-none { font-size: 1rem; font-weight: 400; color: var(--ink-soft); }
 
 .nu .nu-source {
   margin: 2.5rem 0 0;
