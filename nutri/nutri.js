@@ -1,4 +1,4 @@
-// Food Scanner: camera -> barcode -> Open Food Facts lookup -> A-E score.
+// Nutri Scanner: camera -> barcode -> Open Food Facts lookup -> A-E score.
 // The score is the grade stored in the database; nothing is calculated here.
 (function () {
   const API = 'https://world.openfoodfacts.org/api/v2/product/';
