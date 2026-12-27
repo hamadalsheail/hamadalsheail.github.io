@@ -35,6 +35,14 @@ sitemap: false
   <!-- One of these three panels shows at a time; nutri.js switches them. -->
   <section class="nu-panel" id="nu-start">
     <p><span data-lang="en">Nutri Scanner shows the nutritional quality of a grocery product as a score from A (best) to E.</span><span data-lang="ar">يعرض الماسح التغذوي الجودة الغذائية للمنتج بتقييم من A (الأفضل) إلى E.</span></p>
+    <ol class="nu-levels">
+      <li class="nu-g-a"><b lang="en">A</b><span data-lang="en">Best</span><span data-lang="ar">الأفضل</span></li>
+      <li class="nu-g-b"><b lang="en">B</b><span data-lang="en">Good</span><span data-lang="ar">جيد</span></li>
+      <li class="nu-g-c"><b lang="en">C</b><span data-lang="en">Fair</span><span data-lang="ar">متوسط</span></li>
+      <li class="nu-g-d"><b lang="en">D</b><span data-lang="en">Low</span><span data-lang="ar">منخفض</span></li>
+      <li class="nu-g-e"><b lang="en">E</b><span data-lang="en">Lowest</span><span data-lang="ar">الأدنى</span></li>
+    </ol>
+    <p class="nu-formula"><span data-lang="en">The score uses the same formula as Nutri-Score, calculated by Open Food Facts.</span><span data-lang="ar">يُحسب التقييم بالمعادلة نفسها المستخدمة في <bdi lang="en">Nutri-Score</bdi>، وتحسبه <bdi lang="en">Open Food Facts</bdi>.</span></p>
     <p><span data-lang="en">Point the camera at the barcode. The page looks the product up in Open Food Facts, an open food database, and shows the score recorded there.</span><span data-lang="ar">وجّه الكاميرا إلى الباركود، فتبحث الصفحة عن المنتج في قاعدة البيانات المفتوحة <bdi lang="en">Open Food Facts</bdi> وتعرض التقييم المسجّل فيها.</span></p>
     <p class="nu-note"><span data-lang="en">It does not identify analogue products, which imitate an original food using different ingredients.</span><span data-lang="ar">لا يكشف المنتجات الشبيهة، وهي التي تحاكي المنتج الأصلي بمكوّنات مختلفة.</span></p>
     <button type="button" class="nu-btn" id="nu-open"><span data-lang="en">Start camera</span><span data-lang="ar">شغّل الكاميرا</span></button>
@@ -44,9 +52,12 @@ sitemap: false
     <div class="nu-view">
       <video id="nu-video" playsinline muted></video>
       <span class="nu-frame" aria-hidden="true"></span>
+      <button type="button" class="nu-close" id="nu-stop">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+        <span class="nu-sr"><span data-lang="en">Close camera</span><span data-lang="ar">أغلق الكاميرا</span></span>
+      </button>
     </div>
     <p class="nu-hint" role="status"><span data-lang="en">Hold the barcode inside the frame.</span><span data-lang="ar">ضع الباركود داخل الإطار.</span></p>
-    <button type="button" class="nu-btn nu-btn-quiet" id="nu-stop"><span data-lang="en">Stop camera</span><span data-lang="ar">أوقف الكاميرا</span></button>
   </section>
 
   <section class="nu-panel" id="nu-result" hidden>
