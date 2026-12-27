@@ -3,7 +3,7 @@
 // numbers on the label can be typed in, and grade.js works the score out.
 (function () {
   const API = 'https://world.openfoodfacts.org/api/v2/product/';
-  const FIELDS = 'product_name,product_name_ar,product_name_en,brands,quantity,nutrition_grades,nutriscore_data,nutriments,serving_size,serving_quantity,serving_quantity_unit,product_quantity_unit,misc_tags';
+  const FIELDS = 'product_name,product_name_ar,product_name_en,brands,quantity,nutrition_grades,nutriscore_data,nutriments,serving_size,serving_quantity,serving_quantity_unit,product_quantity_unit,misc_tags,categories_tags';
   const FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e'];
   const SCAN_EVERY_MS = 150;
   const LOOKUP_TIMEOUT_MS = 12000;
@@ -581,6 +581,9 @@
       form.reset();
       formCode = code;
       formProduct = product;
+      const type = window.nutriType(product.categories_tags || []);
+      if (type) form.elements.type.value = type;
+      $('nu-type-note').hidden = !type;
       // Start from what the database has. Powders and noodles are scored as
       // prepared, so their dry values would give a wrong score.
       const facts = factReader(product);

@@ -8,13 +8,13 @@
   const FIBER = [3, 4.1, 5.2, 6.3, 7.4];
 
   // Each value earns one point per limit it is above.
-  const FOOD = {
+  const FOOD_LIMITS = {
     energy: steps(335, 10),
     sugars: [3.4, 6.8, 10, 14, 17, 20, 24, 27, 31, 34, 37, 41, 44, 48, 51],
     proteins: [2.4, 4.8, 7.2, 9.6, 12, 14, 17],
     fruits: [40, 60, 80, 80, 80],
   };
-  const DRINK = {
+  const DRINK_LIMITS = {
     energy: [30, 90, 150, 210, 240, 270, 300, 330, 360, 390],
     sugars: [0.5, 2, 3.5, 5, 6, 7, 8, 9, 10, 11],
     proteins: [1.2, 1.5, 1.8, 2.1, 2.4, 2.7, 3],
@@ -33,6 +33,30 @@
   const over = (value, limits) => limits.filter((limit) => round(value) > round(limit)).length;
   const sum = (parts) => parts.reduce((total, part) => total + part.points, 0);
 
+  // The database's categories that settle a product's type, checked in this order.
+  // "Seeds" is left out on purpose: the database also files oats and lentils there.
+  const has = (tags, names) => names.some((name) => tags.includes('en:' + name));
+  const TYPES = [
+    ['water', ['waters']],
+    ['cheese', ['cheeses']],
+    ['drink', ['beverages', 'beverage-preparations', 'milks']],
+    ['fat', ['fats', 'nuts', 'nut-butters', 'oilseed-purees', 'sunflower-seeds', 'pumpkin-seeds']],
+    ['meat', ['beef', 'lamb', 'veal']],
+    ['food', ['poultries']],
+  ];
+  const NOT_PLAIN = ['flavored-waters', 'flavoured-waters', 'sweetened-beverages', 'artificially-sweetened-beverages'];
+  const MEAT = ['meats', 'meats-and-their-products']; // red or not is unknown
+  const FOOD = ['plant-based-foods', 'dairies', 'snacks', 'meals', 'condiments', 'sauces', 'spreads', 'desserts', 'breakfasts', 'canned-foods', 'frozen-foods', 'seafood', 'eggs'];
+
+  // Returns one of the types below, or '' when the categories do not settle it.
+  root.nutriType = function (tags) {
+    for (const [type, names] of TYPES) {
+      if (type === 'water' && has(tags, NOT_PLAIN)) continue;
+      if (has(tags, names)) return type;
+    }
+    return has(tags, FOOD) && !has(tags, MEAT) ? 'food' : '';
+  };
+
   // type: food, drink, water, cheese, meat (red meat) or fat (oils, nuts, seeds).
   // v holds amounts per 100 g or 100 ml: energy in kJ, fruits in %, the rest in g.
   // Returns the same shape as the database's nutriscore_data.
@@ -40,7 +64,7 @@
     if (type === 'water') return { grade: 'a', score: 0, is_water: 1, is_beverage: 1, components: { negative: [], positive: [] } };
 
     const drink = type === 'drink';
-    const table = drink ? DRINK : FOOD;
+    const table = drink ? DRINK_LIMITS : FOOD_LIMITS;
     const part = (id, value, points, unit) => ({ id, value, points, unit });
 
     const negative = [

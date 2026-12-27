@@ -166,6 +166,7 @@ html[lang="en"] .nu-scale .is-on { padding-top: 0.5rem; } /* Newsreader capitals
 .nu-form fieldset { margin: 0 0 1.5rem; padding: 0; border: 0; min-width: 0; }
 .nu-form legend { padding: 0; margin-bottom: 0.6rem; font-weight: 600; }
 .nu-choices { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.nu p.nu-type-note { margin: 0.6rem 0 0; }
 .nu-choices label { position: relative; cursor: pointer; }
 .nu-choices input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
 .nu-choices label > span {
