@@ -20,14 +20,17 @@ script.js               lightbox (click a photo, arrow keys to navigate, Esc to 
 gallery.js              renders the gallery grid from the manifest
 gallery-manifest.js     GENERATED — the gallery photo list
 gallery-captions.json   captions, keyed by filename; edit this one
-tools/build-gallery.py  regenerates the manifest from img/gallery/
+_data/captions_ar.json  Arabic photo captions, keyed by filename
+tools/build-gallery.py  regenerates the manifest from img/gallery/, and the small copies
+tools/build-responsive.py  small copies of the photos for phones, into img/w/
 img/                    21 photographs from the deck, resized to 1400px
 img/gallery/            32 further photographs, resized to 1200px
 ```
 
 ## Adding gallery photos
 
-Drop files into `img/gallery/`, add captions to `gallery-captions.json`, then:
+Drop files into `img/gallery/`, add captions to `gallery-captions.json`
+(English) and `_data/captions_ar.json` (Arabic), then:
 
 ```
 python3 tools/build-gallery.py

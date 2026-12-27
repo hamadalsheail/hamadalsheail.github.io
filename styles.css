@@ -1067,8 +1067,9 @@ footer {
 
 .lb-close { top: 0.75rem; right: 1rem; font-size: 2.4rem; }
 .lb-prev, .lb-next { top: 50%; transform: translateY(-50%); font-size: 3.2rem; }
-.lb-prev { left: 0.5rem; }
-.lb-next { right: 0.5rem; }
+/* Sides follow the reading direction; the browser mirrors the ‹ › glyphs to match. */
+.lb-prev { inset-inline-start: 0.5rem; }
+.lb-next { inset-inline-end: 0.5rem; }
 
 /* ---------- Responsive ---------- */
 
@@ -1209,7 +1210,7 @@ html[dir="rtl"] .project-page .project-back::before { content: "\2192\00a0"; }
 .project-page .work-title { font-size: clamp(1.6rem, 4vw, 2.75rem); line-height: 1.15; color: var(--accent-text); }
 
 /* Photography page heading, Gallery preview strip */
-.page-head { padding: clamp(3rem, 7vw, 6rem) var(--gutter) 0; }
+.page-head { padding: clamp(3rem, 7vw, 6rem) var(--gutter) clamp(1.25rem, 3vw, 2rem); }
 .page-head .section-title { margin: 0; }
 .gallery-preview {
   display: grid;

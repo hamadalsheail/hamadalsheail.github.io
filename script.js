@@ -16,17 +16,20 @@
   let images = [];
   let index = 0;
   let lastFocused = null;
+  let closeTimer = 0;
+  const isArabic = () => document.documentElement.lang === 'ar';
 
   function show(i) {
     if (!images.length) return;
     index = (i + images.length) % images.length;
     const source = images[index];
-    img.src = source.currentSrc || source.src;
+    img.src = source.src; // the full-size file, not the small copy in the grid
     img.alt = source.alt;
     cap.textContent = source.alt;
   }
 
   function open(i) {
+    clearTimeout(closeTimer); // reopened while still fading out
     lastFocused = document.activeElement;
     show(i);
     box.hidden = false;
@@ -40,11 +43,24 @@
   function close() {
     box.classList.remove('is-open');
     document.body.style.overflow = '';
-    setTimeout(() => {
+    closeTimer = setTimeout(() => {
       box.hidden = true;
       img.src = '';
     }, 250);
     if (lastFocused) lastFocused.focus({ preventScroll: true });
+  }
+
+  // Photo descriptions follow the site language; those without an Arabic one
+  // (data-alt-ar) keep what they have.
+  function localize() {
+    images.forEach((el) => {
+      if (el.dataset.altAr) {
+        if (el.dataset.altEn === undefined) el.dataset.altEn = el.alt;
+        el.alt = isArabic() ? el.dataset.altAr : el.dataset.altEn;
+      }
+      const trigger = el.closest('[data-lb-bound]');
+      if (trigger) trigger.setAttribute('aria-label', (isArabic() ? 'تكبير الصورة: ' : 'View larger: ') + el.alt);
+    });
   }
 
   // Re-scannable: picks up figures added to the DOM after load.
@@ -60,7 +76,6 @@
       if (!el) return;
       trigger.setAttribute('tabindex', '0');
       trigger.setAttribute('role', 'button');
-      trigger.setAttribute('aria-label', 'View larger: ' + el.alt);
       trigger.addEventListener('click', () => open(images.indexOf(el)));
       trigger.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' || e.key === ' ') {
@@ -69,6 +84,7 @@
         }
       });
     });
+    localize();
   }
 
   closeBtn.addEventListener('click', close);
@@ -81,10 +97,14 @@
   document.addEventListener('keydown', (e) => {
     if (box.hidden) return;
     if (e.key === 'Escape') close();
-    if (e.key === 'ArrowLeft') show(index - 1);
-    if (e.key === 'ArrowRight') show(index + 1);
+    // In Arabic the photos run right to left, so the left arrow is "next".
+    const forward = isArabic() ? 'ArrowLeft' : 'ArrowRight';
+    const back = isArabic() ? 'ArrowRight' : 'ArrowLeft';
+    if (e.key === forward) show(index + 1);
+    if (e.key === back) show(index - 1);
   });
 
+  document.addEventListener('langchange', localize);
   window.initLightbox = collect;
   collect();
 })();

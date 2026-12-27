@@ -1,0 +1,10 @@
+{%- comment -%}
+  One photo of a series grid:
+  {% include photo.html src="wilderness-1.jpg" cols=4 alt="..." %}
+  cols: the grid's column count on desktop (3 or 4), used to pick the file size.
+  Small copies come from tools/build-responsive.py, Arabic captions from
+  _data/captions_ar.json.
+{%- endcomment -%}
+{%- assign stem = include.src | split: "." | first -%}
+{%- if include.cols == 3 -%}{%- assign mid = "33vw" -%}{%- assign wide = "33vw" -%}{%- else -%}{%- assign mid = "50vw" -%}{%- assign wide = "25vw" -%}{%- endif -%}
+<figure><img src="/img/{{ include.src }}" srcset="/img/w/500/{{ stem }}.webp 500w, /img/w/1100/{{ stem }}.webp 1100w, /img/{{ include.src }} 1400w" sizes="(max-width: 620px) calc(100vw - 2.5rem), (max-width: 900px) {{ mid }}, {{ wide }}" alt="{{ include.alt }}" data-alt-ar="{{ site.data.captions_ar[include.src] | escape }}" loading="lazy" width="1400" height="1400"></figure>
