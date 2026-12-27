@@ -43,7 +43,7 @@ sitemap: false
       <li class="nu-g-e"><b lang="en">E</b><span data-lang="en">Lowest</span><span data-lang="ar">الأدنى</span></li>
     </ol>
     <p class="nu-formula"><span data-lang="en">The score uses the same formula as Nutri-Score.</span><span data-lang="ar">يُحسب التقييم بالمعادلة نفسها المستخدمة في <bdi lang="en">Nutri-Score</bdi>.</span></p>
-    <p><span data-lang="en">Point the camera at the barcode. The page looks the product up in Open Food Facts, an open food database, and shows the score recorded there.</span><span data-lang="ar">وجّه الكاميرا إلى الباركود، فتبحث الصفحة عن المنتج في قاعدة البيانات المفتوحة <bdi lang="en">Open Food Facts</bdi> وتعرض التقييم المسجّل فيها.</span></p>
+    <p><span data-lang="en">Point the camera at the barcode. The page looks the product up in Open Food Facts, an open food database, and shows the score recorded there. If there is none, enter the numbers on the label and the page calculates it.</span><span data-lang="ar">وجّه الكاميرا إلى الباركود، فتبحث الصفحة عن المنتج في قاعدة البيانات المفتوحة <bdi lang="en">Open Food Facts</bdi> وتعرض التقييم المسجّل فيها. وإن لم تجده، فأدخل أرقام الملصق لتحسبه الصفحة.</span></p>
     <p class="nu-note"><span data-lang="en">It does not identify analogue products, which imitate an original food using different ingredients.</span><span data-lang="ar">لا يكشف المنتجات الشبيهة، وهي التي تحاكي المنتج الأصلي بمكوّنات مختلفة.</span></p>
     <button type="button" class="nu-btn" id="nu-open"><span data-lang="en">Open camera</span><span data-lang="ar">شغّل الكاميرا</span></button>
   </section>
@@ -72,6 +72,52 @@ sitemap: false
     </div>
   </section>
 
+  <!-- Shown when the database has no score: the numbers are typed in from the label. -->
+  <section class="nu-panel" id="nu-label" tabindex="-1" hidden>
+    <form id="nu-form" class="nu-form" novalidate>
+      <fieldset>
+        <legend><span data-lang="en">Kind of product</span><span data-lang="ar">نوع المنتج</span></legend>
+        <div class="nu-choices">
+          <label><input type="radio" name="type" value="food"><span><span data-lang="en">Food</span><span data-lang="ar">طعام</span></span></label>
+          <label><input type="radio" name="type" value="drink"><span><span data-lang="en">Drink or milk</span><span data-lang="ar">مشروب أو حليب</span></span></label>
+          <label><input type="radio" name="type" value="water"><span><span data-lang="en">Plain water</span><span data-lang="ar">ماء</span></span></label>
+          <label><input type="radio" name="type" value="cheese"><span><span data-lang="en">Cheese</span><span data-lang="ar">جبن</span></span></label>
+          <label><input type="radio" name="type" value="meat"><span><span data-lang="en">Red meat</span><span data-lang="ar">لحم أحمر</span></span></label>
+          <label><input type="radio" name="type" value="fat"><span><span data-lang="en">Oil, butter, nuts or seeds</span><span data-lang="ar">زيت أو زبدة أو مكسرات أو بذور</span></span></label>
+        </div>
+        <p class="nu-basis-note nu-type-note" id="nu-type-note" hidden><span data-lang="en">Chosen from the database entry. Change it if it is wrong.</span><span data-lang="ar">اختير من بيانات المنتج في قاعدة البيانات. غيّره إن كان خاطئًا.</span></p>
+      </fieldset>
+      <div id="nu-numbers">
+        <p class="nu-basis-note"><span data-lang="en">Copy the numbers from the label. For powders and instant noodles, use the “as prepared” numbers.</span><span data-lang="ar">انقل الأرقام من الملصق. وللمساحيق والشعيرية سريعة التحضير، استخدم أرقام المنتج بعد تحضيره.</span></p>
+        <div class="nu-fields">
+          <label class="nu-field"><span><span data-lang="en">Numbers are for</span><span data-lang="ar">الأرقام لكل</span></span><input type="text" inputmode="decimal" autocomplete="off" name="amount" value="100"><span class="nu-unit"><span data-lang="en">g / ml</span><span data-lang="ar">غ / مل</span></span></label>
+          <label class="nu-field"><span><span data-lang="en">Calories</span><span data-lang="ar">السعرات الحرارية</span></span><input type="text" inputmode="decimal" autocomplete="off" name="calories"><span class="nu-unit"><span data-lang="en">kcal</span><span data-lang="ar">سعرة</span></span></label>
+          <label class="nu-field"><span><span data-lang="en">Total fat</span><span data-lang="ar">مجموع الدهون</span></span><input type="text" inputmode="decimal" autocomplete="off" name="fat"><span class="nu-unit"><span data-lang="en">g</span><span data-lang="ar">غ</span></span></label>
+          <label class="nu-field"><span><span data-lang="en">Saturated fat</span><span data-lang="ar">الدهون المشبعة</span></span><input type="text" inputmode="decimal" autocomplete="off" name="saturated"><span class="nu-unit"><span data-lang="en">g</span><span data-lang="ar">غ</span></span></label>
+          <div class="nu-field"><span class="nu-either" role="radiogroup" aria-labelledby="nu-salt-name"><span class="nu-sr" id="nu-salt-name"><span data-lang="en">Sodium or salt</span><span data-lang="ar">صوديوم أو ملح</span></span><label><input type="radio" name="saltUnit" value="sodium" checked><span data-lang="en">Sodium (mg)</span><span data-lang="ar">صوديوم (ملغ)</span></label><label><input type="radio" name="saltUnit" value="salt"><span data-lang="en">Salt (g)</span><span data-lang="ar">ملح (غ)</span></label></span><input type="text" inputmode="decimal" autocomplete="off" name="salt" aria-labelledby="nu-salt-name"></div>
+          <label class="nu-field"><span><span data-lang="en">Total sugars</span><span data-lang="ar">مجموع السكريات</span></span><input type="text" inputmode="decimal" autocomplete="off" name="sugars"><span class="nu-unit"><span data-lang="en">g</span><span data-lang="ar">غ</span></span></label>
+          <label class="nu-field"><span><span data-lang="en">Fiber</span><span data-lang="ar">الألياف</span> <small><span data-lang="en">optional</span><span data-lang="ar">اختياري</span></small></span><input type="text" inputmode="decimal" autocomplete="off" name="fiber"><span class="nu-unit"><span data-lang="en">g</span><span data-lang="ar">غ</span></span></label>
+          <label class="nu-field"><span><span data-lang="en">Protein</span><span data-lang="ar">البروتين</span></span><input type="text" inputmode="decimal" autocomplete="off" name="protein"><span class="nu-unit"><span data-lang="en">g</span><span data-lang="ar">غ</span></span></label>
+        </div>
+        <fieldset>
+          <legend><span data-lang="en">Fruit, vegetables and legumes in it</span><span data-lang="ar">نسبة الفواكه والخضار والبقوليات فيه</span></legend>
+          <div class="nu-choices">
+            <label><input type="radio" name="fruits" value="0" checked><span><span data-lang="en">Under 40%</span><span data-lang="ar">أقل من 40%</span></span></label>
+            <label><input type="radio" name="fruits" value="50"><span><span data-lang="en">40–60%</span><span data-lang="ar">40–60%</span></span></label>
+            <label><input type="radio" name="fruits" value="70"><span><span data-lang="en">60–80%</span><span data-lang="ar">60–80%</span></span></label>
+            <label><input type="radio" name="fruits" value="90"><span><span data-lang="en">Over 80%</span><span data-lang="ar">أكثر من 80%</span></span></label>
+          </div>
+        </fieldset>
+        <label class="nu-check" hidden><input type="checkbox" name="sweeteners"><span data-lang="en">Contains sweeteners, such as sucralose, aspartame or stevia</span><span data-lang="ar">يحتوي على مُحلّيات، مثل السكرالوز أو الأسبارتام أو ستيفيا</span></label>
+      </div>
+      <div id="nu-form-error" class="nu-form-error" role="alert"></div>
+      <div class="nu-actions">
+        <button type="submit" class="nu-btn"><span data-lang="en">Calculate score</span><span data-lang="ar">احسب التقييم</span></button>
+        <button type="button" class="nu-btn nu-plain" id="nu-form-cancel"><span data-lang="en">Back</span><span data-lang="ar">رجوع</span></button>
+      </div>
+    </form>
+  </section>
+
   <p class="nu-source">
     <span data-lang="en">Data: <a href="https://world.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a>. Entered by volunteers, so check the product label.</span>
     <span data-lang="ar">البيانات: <a href="https://world.openfoodfacts.org" target="_blank" rel="noopener" lang="en" dir="ltr">Open Food Facts</a>. يُدخلها متطوعون، فراجع ملصق المنتج.</span>
@@ -81,6 +127,7 @@ sitemap: false
 <script src="/lang.js"></script>
 <script src="/theme.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/barcode-detector@3.2.6/dist/iife/ponyfill.js" integrity="sha384-SC+eeXw6D/wcY+7WXZ/FOrAewXC8KjstorLGl/wE/i/pnh5n3WzfaIuDyOHylAof" crossorigin="anonymous" defer></script>
+<script src="/nutri/grade.js?v={{ site.time | date: '%s' }}" defer></script>
 <script src="/nutri/nutri.js?v={{ site.time | date: '%s' }}" defer></script>
 </body>
 </html>

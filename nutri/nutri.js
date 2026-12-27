@@ -1,8 +1,9 @@
 // Nutri Scanner: camera -> barcode -> Open Food Facts lookup -> A-E score.
-// The score and the points behind it come from the database; nothing is scored here.
+// The score and the points behind it come from the database. When it has none, the
+// numbers on the label can be typed in, and grade.js works the score out.
 (function () {
   const API = 'https://world.openfoodfacts.org/api/v2/product/';
-  const FIELDS = 'product_name,product_name_ar,product_name_en,brands,quantity,nutrition_grades,nutriscore_data,nutriments,serving_size,serving_quantity,serving_quantity_unit,product_quantity_unit';
+  const FIELDS = 'product_name,product_name_ar,product_name_en,brands,quantity,nutrition_grades,nutriscore_data,nutriments,serving_size,serving_quantity,serving_quantity_unit,product_quantity_unit,misc_tags,categories_tags';
   const FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e'];
   const SCAN_EVERY_MS = 150;
   const LOOKUP_TIMEOUT_MS = 12000;
@@ -18,6 +19,15 @@
     loading: ['Looking up the product…', 'جارٍ البحث عن المنتج…'],
     notFound: ['This product is not in the database.', 'هذا المنتج غير موجود في قاعدة البيانات.'],
     noScore: ['This product has no score yet.', 'لا يوجد تقييم لهذا المنتج بعد.'],
+    notCovered: ['The formula does not cover this kind of product, so it has no score.', 'لا تشمل المعادلة هذا النوع من المنتجات، فلا تقييم له.'],
+    canEnter: ['Enter the numbers on its label to calculate its score.', 'أدخل الأرقام المكتوبة على ملصقه لحساب تقييمه.'],
+    enter: ['Enter label numbers', 'أدخل أرقام الملصق'],
+    edit: ['Edit numbers', 'عدّل الأرقام'],
+    calculated: ['Calculated from the numbers you entered.', 'حُسب التقييم من الأرقام التي أدخلتها.'],
+    noFiber: ['Fiber was left empty and counted as zero, so the real score may be better.', 'تُركت الألياف فارغة وحُسبت صفرًا، فقد يكون التقييم الحقيقي أفضل.'],
+    pickType: ['Choose the kind of product.', 'اختر نوع المنتج.'],
+    badNumbers: ['Check the marked boxes: each needs a number.', 'راجع الخانات المحددة، فكل منها يحتاج إلى رقم.'],
+    recheck: ['These numbers cannot be right. Check them against the label.', 'هذه الأرقام لا يمكن أن تكون صحيحة. راجعها على الملصق.'],
     rateLimit: ['Too many lookups. Wait a minute, then try again.', 'عدد عمليات البحث كبير. انتظر دقيقة ثم أعد المحاولة.'],
     offline: ['No internet connection.', 'لا يوجد اتصال بالإنترنت.'],
     unreachable: ['Could not reach the database. Check your connection, or wait a minute if you have scanned many products.', 'تعذّر الوصول إلى قاعدة البيانات. تحقّق من اتصالك، أو انتظر دقيقة إن كنت قد مسحت منتجات كثيرة.'],
@@ -104,7 +114,7 @@
   }
 
   function show(id) {
-    for (const panel of ['nu-start', 'nu-scan', 'nu-result']) $(panel).hidden = panel !== id;
+    for (const panel of ['nu-start', 'nu-scan', 'nu-result', 'nu-label']) $(panel).hidden = panel !== id;
   }
 
   function showResult(nodes, onRetry) {
@@ -124,7 +134,9 @@
 
   function showMessage(key, { code, onRetry } = {}) {
     const nodes = [both('p', 'nu-msg', MSG[key])];
+    if (key === 'notFound') nodes.push(both('p', '', MSG.canEnter));
     if (code) nodes.push(codeLine(code));
+    if (key === 'notFound') nodes.push(labelButton('enter', {}, code));
     showResult(nodes, onRetry);
   }
 
@@ -258,7 +270,8 @@
     else showMessage(failure, { code, onRetry: failure === 'notFound' ? null : again });
   }
 
-  function showProduct(product, code) {
+  // entered: the numbers were typed in from the label, not read from the database.
+  function showProduct(product, code, entered) {
     const grade = String(product.nutrition_grades || '').toUpperCase();
     const nodes = [];
 
@@ -268,8 +281,15 @@
       scale.setAttribute('aria-label', MSG.score[window.siteLang() === 'en' ? 0 : 1] + ': ' + grade);
       for (const letter of 'ABCDE') scale.append(el('span', letter === grade ? 'is-on nu-g-' + letter.toLowerCase() : '', letter));
       nodes.push(scale, whyLine(grade, product));
+      if (entered) {
+        nodes.push(both('p', 'nu-basis-note', MSG.calculated));
+        if (entered.noFiber) nodes.push(both('p', 'nu-basis-note', MSG.noFiber));
+        nodes.push(labelButton('edit', product, code));
+      }
+    } else if (grade === 'NOT-APPLICABLE') {
+      nodes.push(both('p', 'nu-msg', MSG.notCovered));
     } else {
-      nodes.push(both('p', 'nu-msg', MSG.noScore));
+      nodes.push(both('p', 'nu-msg', MSG.noScore), both('p', '', MSG.canEnter), labelButton('enter', product, code));
     }
 
     const any = product.product_name || product.product_name_en || product.product_name_ar;
@@ -278,7 +298,7 @@
       product.product_name_ar || any || MSG.unnamed[1],
     ]);
     name.querySelectorAll('span').forEach((span) => { span.dir = 'auto'; });
-    nodes.push(name);
+    if (any || !entered) nodes.push(name);
 
     const details = [product.brands, product.quantity].filter(Boolean);
     if (details.length) {
@@ -289,7 +309,7 @@
       });
       nodes.push(meta);
     }
-    nodes.push(codeLine(code), factsPanel(product));
+    nodes.push(codeLine(code), factsPanel(product, entered));
     showResult(nodes);
   }
 
@@ -470,7 +490,7 @@
     return body;
   }
 
-  function factsPanel(product) {
+  function factsPanel(product, entered) {
     const panel = el('section', 'nu-nutrition');
     const facts = factReader(product);
     if (!facts) {
@@ -512,13 +532,142 @@
       toggle.append(button);
     }
     panel.append(toggle);
-    if (!facts.has.serving) panel.append(both('p', 'nu-basis-note', MSG.noServing));
+    if (!facts.has.serving && !entered) panel.append(both('p', 'nu-basis-note', MSG.noServing));
     if (!facts.has['100g']) panel.append(both('p', 'nu-basis-note', MSG.noPer100));
     if (facts.prepared) panel.append(both('p', 'nu-basis-note', MSG.prepared));
     panel.append(box);
     draw(facts.has[basis] ? basis : facts.has['100g'] ? '100g' : 'serving');
     return panel;
   }
+
+  /* ---------- Numbers typed in from the label ---------- */
+
+  const form = $('nu-form');
+  const formError = $('nu-form-error');
+  // Form boxes and the database keys they fill. Salt is handled apart.
+  const BOXES = { calories: 'energy-kcal', fat: 'fat', saturated: 'saturated-fat', sugars: 'sugars', fiber: 'fiber', protein: 'proteins' };
+  const SALT_PER_SODIUM = 2.5;
+  let formCode = null; // the barcode the form was last filled for
+  let formProduct = {};
+
+  // Reads 1.5, 1,5 and ١٫٥ alike. Empty gives null, anything unreadable NaN.
+  function typed(name) {
+    const text = form.elements[name].value.trim()
+      .replace(/[٠-٩]/g, (digit) => digit.charCodeAt(0) - 0x660)
+      .replace(/[,٫،]/, '.');
+    if (!text) return null;
+    return /^(\d+\.?\d*|\.\d+)$/.test(text) ? Number(text) : NaN;
+  }
+
+  function chosenType() {
+    return form.elements.type.value;
+  }
+
+  function fitForm() {
+    const type = chosenType();
+    form.elements.sweeteners.closest('label').hidden = type !== 'drink';
+    $('nu-numbers').hidden = type === 'water';
+  }
+
+  function labelButton(text, product, code) {
+    const button = both('button', 'nu-btn nu-enter' + (text === 'edit' ? ' nu-plain' : ''), MSG[text]);
+    button.type = 'button';
+    button.addEventListener('click', () => openForm(product, code));
+    return button;
+  }
+
+  function openForm(product, code) {
+    if (code !== formCode) {
+      form.reset();
+      formCode = code;
+      formProduct = product;
+      const type = window.nutriType(product.categories_tags || []);
+      if (type) form.elements.type.value = type;
+      $('nu-type-note').hidden = !type;
+      // Start from what the database has. Powders and noodles are scored as
+      // prepared, so their dry values would give a wrong score.
+      const facts = factReader(product);
+      const dry = (product.misc_tags || []).includes('en:nutriscore-missing-prepared-nutrition-data');
+      if (facts && facts.has['100g'] && !dry) {
+        const fill = (name, value) => { if (value !== null) form.elements[name].value = number(value); };
+        for (const [name, key] of Object.entries(BOXES)) fill(name, facts.read(key, '100g'));
+        const salt = facts.read('salt', '100g');
+        if (salt !== null) fill('salt', salt / SALT_PER_SODIUM * 1000);
+      }
+    }
+    clearErrors();
+    fitForm();
+    show('nu-label');
+    $('nu-label').focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }
+
+  function clearErrors() {
+    formError.replaceChildren();
+    form.querySelectorAll('[aria-invalid]').forEach((box) => box.removeAttribute('aria-invalid'));
+  }
+
+  function formFails(message, boxes = []) {
+    for (const name of boxes) form.elements[name].setAttribute('aria-invalid', 'true');
+    formError.replaceChildren(...message.map((line) => both('p', '', line)));
+    if (boxes.length) form.elements[boxes[0]].focus();
+  }
+
+  function calculate(event) {
+    event.preventDefault();
+    clearErrors();
+    const type = chosenType();
+    if (!type) return formFails([MSG.pickType]);
+
+    const { product_name, product_name_en, product_name_ar, brands, quantity } = formProduct;
+    const unit = type === 'drink' || type === 'water' ? 'ml' : 'g';
+    const product = { product_name, product_name_en, product_name_ar, brands, quantity, product_quantity_unit: unit };
+    let noFiber = false;
+    const values = {};
+
+    if (type !== 'water') {
+      const needed = ['amount', 'calories', 'saturated', 'sugars', 'salt', 'protein'];
+      if (type === 'fat') needed.push('fat'); // its score uses the share of saturated fat
+      const read = {};
+      for (const name of ['amount', ...Object.keys(BOXES), 'salt']) read[name] = typed(name);
+      const wrong = Object.keys(read).filter((name) => Number.isNaN(read[name]) || (read[name] === null && needed.includes(name)));
+      if (read.amount === 0) wrong.unshift('amount');
+      if (wrong.length) return formFails([MSG.badNumbers], wrong);
+
+      const per100 = 100 / read.amount;
+      for (const [name, key] of Object.entries(BOXES)) {
+        if (read[name] !== null) values[key + '_100g'] = read[name] * per100;
+      }
+      const salt = (form.elements.saltUnit.value === 'sodium' ? read.salt / 1000 * SALT_PER_SODIUM : read.salt) * per100;
+      values.salt_100g = salt;
+      values.sodium_100g = salt / SALT_PER_SODIUM;
+      noFiber = read.fiber === null;
+      if (read.amount !== 100) product.serving_quantity = read.amount;
+      product.nutriments = values;
+      const problems = impossible(factReader(product), unit);
+      if (problems.length) return formFails([MSG.recheck, ...problems]);
+    }
+
+    product.nutriscore_data = window.nutriGrade(type, {
+      energy: values['energy-kcal_100g'] * 4.184,
+      saturated: values['saturated-fat_100g'],
+      fat: values.fat_100g,
+      sugars: values.sugars_100g,
+      salt: values.salt_100g,
+      proteins: values.proteins_100g,
+      fiber: values.fiber_100g || 0,
+      fruits: Number(form.elements.fruits.value),
+      sweeteners: form.elements.sweeteners.checked,
+    });
+    product.nutrition_grades = product.nutriscore_data.grade;
+    showProduct(product, formCode, { noFiber });
+    window.scrollTo(0, 0);
+  }
+
+  form.addEventListener('submit', calculate);
+  form.addEventListener('change', fitForm);
+  form.addEventListener('input', clearErrors);
+  $('nu-form-cancel').addEventListener('click', () => show('nu-result'));
 
   /* ---------- Buttons ---------- */
 
