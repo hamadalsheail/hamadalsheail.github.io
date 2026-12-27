@@ -912,7 +912,7 @@
   const resetDlg = $('#zm-reset-dlg');
   $('#zm-reset').addEventListener('click', () => openDlg(resetDlg));
   $('#zm-reset-yes').addEventListener('click', () => {
-    state = { size: state.size, dir: 'ltr', border: false, panels: Array.from({ length: 8 }, blank) };
+    state = { size: state.size, dir: lang() === 'ar' ? 'rtl' : 'ltr', border: false, panels: Array.from({ length: 8 }, blank) };
     syncSettings();
     refreshAll();
     save();

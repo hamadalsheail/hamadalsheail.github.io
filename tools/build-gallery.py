@@ -12,18 +12,27 @@ Captions come from gallery-captions.json, keyed by filename:
 
 Anything missing from that file falls back to a tidied-up filename
 ("wadi-disah-morning.jpg" -> "Wadi Disah Morning"). Edit the captions file, not
-the generated manifest — a re-run overwrites the manifest.
+the generated manifest — a re-run overwrites the manifest. Arabic captions come
+from _data/captions_ar.json, keyed the same way.
+
+Also makes the small copies that phones load (tools/build-responsive.py), and
+records each photo's size so the page can load photos as they scroll into view.
+Needs Pillow.
 """
 
+import importlib
 import json
 import re
 import sys
 from pathlib import Path
 
+from PIL import Image, ImageOps
+
 ROOT = Path(__file__).resolve().parent.parent
 GALLERY = ROOT / "img" / "gallery"
 MANIFEST = ROOT / "gallery-manifest.js"
 CAPTIONS = ROOT / "gallery-captions.json"
+CAPTIONS_AR = ROOT / "_data" / "captions_ar.json"
 EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".avif", ".gif"}
 
 
@@ -36,6 +45,12 @@ def caption(path: Path) -> str:
     words = re.sub(r"[-_]+", " ", path.stem).strip()
     words = re.sub(r"\s+", " ", words)
     return words[:1].upper() + words[1:] if words else path.name
+
+
+def size(path: Path):
+    """Width and height as shown, after any camera rotation."""
+    with Image.open(path) as im:
+        return ImageOps.exif_transpose(im).size
 
 
 def main() -> int:
@@ -52,10 +67,18 @@ def main() -> int:
     if CAPTIONS.is_file():
         written = json.loads(CAPTIONS.read_text(encoding="utf-8"))
 
-    entries = [
-        {"src": f"img/gallery/{p.name}", "alt": written.get(p.name) or caption(p)}
-        for p in photos
-    ]
+    arabic = json.loads(CAPTIONS_AR.read_text(encoding="utf-8")) if CAPTIONS_AR.is_file() else {}
+
+    entries = []
+    for p in photos:
+        width, height = size(p)
+        entry = {"src": f"img/gallery/{p.name}", "width": width, "height": height,
+                 "alt": written.get(p.name) or caption(p)}
+        if arabic.get(p.name):
+            entry["altAr"] = arabic[p.name]
+        entries.append(entry)
+
+    small = importlib.import_module("build-responsive").build()
 
     missing = [p.name for p in photos if not written.get(p.name)]
 
@@ -68,8 +91,13 @@ def main() -> int:
     )
 
     print(f"Wrote {MANIFEST.relative_to(ROOT)} — {len(entries)} photo(s).")
+    if small:
+        print(f"  {small} small copies written to img/w/")
     if not entries:
         print(f"  (nothing in {GALLERY.relative_to(ROOT)}/ yet)")
+    no_arabic = [p.name for p in photos if not arabic.get(p.name)]
+    if no_arabic:
+        print(f"  {len(no_arabic)} without an Arabic caption in {CAPTIONS_AR.relative_to(ROOT)}: {', '.join(no_arabic)}")
     if missing:
         print(f"  {len(missing)} without a caption in {CAPTIONS.name}, using the filename:")
         for name in missing:

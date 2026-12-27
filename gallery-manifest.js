@@ -3,166 +3,289 @@
 window.GALLERY = [
   {
     "src": "img/gallery/img_4939.jpg",
-    "alt": "A pale yellow building with a wrought-iron balcony, scooters parked along the kerb"
+    "width": 1200,
+    "height": 1200,
+    "alt": "A pale yellow building with a wrought-iron balcony, scooters parked along the kerb",
+    "altAr": "مبنى أصفر شاحب بشرفة من الحديد المشغول، ودرّاجات نارية صغيرة مصفوفة على الرصيف"
   },
   {
     "src": "img/gallery/img_5062.jpg",
-    "alt": "A wooden suspension footbridge leading into dense green forest"
+    "width": 1200,
+    "height": 1200,
+    "alt": "A wooden suspension footbridge leading into dense green forest",
+    "altAr": "جسر مشاة خشبي معلّق يقود إلى غابة خضراء كثيفة"
   },
   {
     "src": "img/gallery/img_5096.jpg",
-    "alt": "Low cloud over a still lake, forested hills mirrored in the water"
+    "width": 1200,
+    "height": 1200,
+    "alt": "Low cloud over a still lake, forested hills mirrored in the water",
+    "altAr": "سحاب منخفض فوق بحيرة ساكنة، وتلال مشجّرة تنعكس في الماء"
   },
   {
     "src": "img/gallery/img_5134.jpg",
-    "alt": "A narrow shopping street crowded with overhead signage and passers-by"
+    "width": 1200,
+    "height": 1200,
+    "alt": "A narrow shopping street crowded with overhead signage and passers-by",
+    "altAr": "شارع تسوّق ضيّق يزدحم باللافتات المعلّقة والمارّة"
   },
   {
     "src": "img/gallery/img_5261.jpg",
-    "alt": "A night street under lanterns and stacked vertical neon signs"
+    "width": 1200,
+    "height": 1200,
+    "alt": "A night street under lanterns and stacked vertical neon signs",
+    "altAr": "شارع ليلي تحت الفوانيس ولافتات نيون عمودية متراصّة"
   },
   {
     "src": "img/gallery/img_5266.jpg",
-    "alt": "Neon storefronts glowing over a busy corner after dark"
+    "width": 1200,
+    "height": 1200,
+    "alt": "Neon storefronts glowing over a busy corner after dark",
+    "altAr": "واجهات متاجر بأضواء النيون تتوهّج على زاوية مزدحمة بعد حلول الظلام"
   },
   {
     "src": "img/gallery/img_5478.jpg",
-    "alt": "A quiet backstreet running alongside a burnt-orange building"
+    "width": 1200,
+    "height": 1200,
+    "alt": "A quiet backstreet running alongside a burnt-orange building",
+    "altAr": "شارع خلفي هادئ يمتد بمحاذاة مبنى برتقالي محروق"
   },
   {
     "src": "img/gallery/img_5493.jpg",
-    "alt": "A red panda asleep along a branch beneath a greenhouse roof"
+    "width": 675,
+    "height": 1200,
+    "alt": "A red panda asleep along a branch beneath a greenhouse roof",
+    "altAr": "باندا أحمر نائم على غصن تحت سقف بيت زجاجي"
   },
   {
     "src": "img/gallery/img_5671.jpg",
-    "alt": "A bird of prey circling high against a bright, clouded sky"
+    "width": 1200,
+    "height": 1200,
+    "alt": "A bird of prey circling high against a bright, clouded sky",
+    "altAr": "طائر جارح يحوم عاليًا في سماء مضيئة ملبّدة بالسحب"
   },
   {
     "src": "img/gallery/img_5733.jpg",
-    "alt": "The sea framed through a natural arch worn into a rock cave"
+    "width": 1200,
+    "height": 1200,
+    "alt": "The sea framed through a natural arch worn into a rock cave",
+    "altAr": "البحر من خلال قوس طبيعي نُحت في كهف صخري"
   },
   {
     "src": "img/gallery/img_5778.jpg",
-    "alt": "A figure working behind the counter of a small, warmly lit cafe"
+    "width": 1200,
+    "height": 1200,
+    "alt": "A figure working behind the counter of a small, warmly lit cafe",
+    "altAr": "شخص يعمل خلف منضدة مقهى صغير دافئ الإضاءة"
   },
   {
     "src": "img/gallery/img_5792.jpg",
-    "alt": "A man pausing beside utility panels in a narrow service alley"
+    "width": 1200,
+    "height": 1200,
+    "alt": "A man pausing beside utility panels in a narrow service alley",
+    "altAr": "رجل يتوقّف بجانب لوحات الخدمات في زقاق خدمة ضيّق"
   },
   {
     "src": "img/gallery/img_5805.jpg",
-    "alt": "Commuters crossing a bright, glass-roofed station concourse"
+    "width": 1200,
+    "height": 1200,
+    "alt": "Commuters crossing a bright, glass-roofed station concourse",
+    "altAr": "ركّاب يعبرون بهو محطة مضيئًا ذا سقف زجاجي"
   },
   {
     "src": "img/gallery/img_6899.jpg",
-    "alt": "A pale desert plateau flattening out under a hazy sky"
+    "width": 1200,
+    "height": 1200,
+    "alt": "A pale desert plateau flattening out under a hazy sky",
+    "altAr": "هضبة صحراوية شاحبة تنبسط تحت سماء مغبرّة"
   },
   {
     "src": "img/gallery/img_7537.jpg",
-    "alt": "A lone figure beside an enormous boulder split cleanly in two"
+    "width": 1200,
+    "height": 1200,
+    "alt": "A lone figure beside an enormous boulder split cleanly in two",
+    "altAr": "شخص وحيد بجانب صخرة هائلة انشقّت نصفين"
   },
   {
     "src": "img/gallery/img_7601.jpg",
-    "alt": "A man in a thobe and shemagh reaching up into a fruit tree"
+    "width": 1200,
+    "height": 1200,
+    "alt": "A man in a thobe and shemagh reaching up into a fruit tree",
+    "altAr": "رجل بثوب وشماغ يمدّ يده إلى شجرة مثمرة"
   },
   {
     "src": "img/gallery/img_8052.jpg",
-    "alt": "A figure walking across rippled sand at sunset among rock forms"
+    "width": 1200,
+    "height": 1200,
+    "alt": "A figure walking across rippled sand at sunset among rock forms",
+    "altAr": "شخص يمشي على رمل متموّج وقت الغروب بين التكوينات الصخرية"
   },
   {
     "src": "img/gallery/img_8058.jpg",
-    "alt": "Sandstone pinnacles scattered across a desert plain at dusk"
+    "width": 1200,
+    "height": 1200,
+    "alt": "Sandstone pinnacles scattered across a desert plain at dusk",
+    "altAr": "قمم من الحجر الرملي متناثرة في سهل صحراوي عند الغسق"
   },
   {
     "src": "img/gallery/img_8149.jpg",
-    "alt": "Red rock outcrops and desert scrub under an open blue sky"
+    "width": 1200,
+    "height": 1200,
+    "alt": "Red rock outcrops and desert scrub under an open blue sky",
+    "altAr": "نتوءات صخرية حمراء وشجيرات صحراوية تحت سماء زرقاء مفتوحة"
   },
   {
     "src": "img/gallery/img_8185.jpg",
-    "alt": "A silhouette walking into the mouth of a narrow canyon"
+    "width": 1200,
+    "height": 1200,
+    "alt": "A silhouette walking into the mouth of a narrow canyon",
+    "altAr": "ظلّ شخص يدخل فم وادٍ ضيّق"
   },
   {
     "src": "img/gallery/img_8187.jpg",
-    "alt": "Fresh snow dusting a dark, rocky slope"
+    "width": 1200,
+    "height": 1200,
+    "alt": "Fresh snow dusting a dark, rocky slope",
+    "altAr": "ثلج جديد يغطّي بخفّة منحدرًا صخريًا داكنًا"
   },
   {
     "src": "img/gallery/img_8224.jpg",
-    "alt": "A shaded shelter standing alone on flat, empty desert ground"
+    "width": 1200,
+    "height": 1200,
+    "alt": "A shaded shelter standing alone on flat, empty desert ground",
+    "altAr": "مظلّة تقف وحيدة على أرض صحراوية منبسطة خالية"
   },
   {
     "src": "img/gallery/img_8226.jpg",
-    "alt": "A marina boardwalk seen through the diamonds of a chain-link fence"
+    "width": 1200,
+    "height": 1200,
+    "alt": "A marina boardwalk seen through the diamonds of a chain-link fence",
+    "altAr": "ممشى مرسى القوارب من خلال فتحات سياج معدني مشبّك"
   },
   {
     "src": "img/gallery/img_8304.jpg",
-    "alt": "Weathered sandstone, close enough to read the grain of the rock"
+    "width": 1200,
+    "height": 1200,
+    "alt": "Weathered sandstone, close enough to read the grain of the rock",
+    "altAr": "حجر رملي نحتته الرياح، قريب حتى تُقرأ عروق الصخر"
   },
   {
     "src": "img/gallery/img_8318.jpg",
-    "alt": "A tall mirrored sculpture standing between canyon walls"
+    "width": 1200,
+    "height": 1200,
+    "alt": "A tall mirrored sculpture standing between canyon walls",
+    "altAr": "منحوتة طويلة من المرايا تقف بين جدران الوادي"
   },
   {
     "src": "img/gallery/img_8330.jpg",
-    "alt": "Ancient inscriptions carved into a sandstone face"
+    "width": 1200,
+    "height": 1200,
+    "alt": "Ancient inscriptions carved into a sandstone face",
+    "altAr": "نقوش قديمة محفورة في واجهة من الحجر الرملي"
   },
   {
     "src": "img/gallery/img_9174.jpg",
-    "alt": "A stone path climbing a green mountainside into low cloud"
+    "width": 1200,
+    "height": 1200,
+    "alt": "A stone path climbing a green mountainside into low cloud",
+    "altAr": "درب حجري يصعد سفح جبل أخضر نحو سحاب منخفض"
   },
   {
     "src": "img/gallery/img_9180.jpg",
-    "alt": "Boggy green upland scattered with rock under a grey sky"
+    "width": 1200,
+    "height": 1200,
+    "alt": "Boggy green upland scattered with rock under a grey sky",
+    "altAr": "مرتفعات خضراء رطبة تتناثر فيها الصخور تحت سماء رمادية"
   },
   {
     "src": "img/gallery/img_9182.jpg",
-    "alt": "Dark mountain ridges holding the last patches of snow"
+    "width": 1200,
+    "height": 1200,
+    "alt": "Dark mountain ridges holding the last patches of snow",
+    "altAr": "حواف جبلية داكنة تحتفظ بآخر بقع الثلج"
   },
   {
     "src": "img/gallery/img_9228.jpg",
-    "alt": "A wide glacial valley walled in by steep scree slopes"
+    "width": 1200,
+    "height": 1200,
+    "alt": "A wide glacial valley walled in by steep scree slopes",
+    "altAr": "وادٍ جليدي واسع تحيط به منحدرات شديدة من الحصى"
   },
   {
     "src": "img/gallery/img_9236.jpg",
-    "alt": "Sheep grazing a hillside above a broad, open valley"
+    "width": 1200,
+    "height": 1200,
+    "alt": "Sheep grazing a hillside above a broad, open valley",
+    "altAr": "أغنام ترعى على سفح تلّ فوق وادٍ واسع مفتوح"
   },
   {
     "src": "img/gallery/img_9239.jpg",
-    "alt": "Mossy stone steps climbing through green woodland"
+    "width": 1200,
+    "height": 1200,
+    "alt": "Mossy stone steps climbing through green woodland",
+    "altAr": "درجات حجرية مكسوّة بالطحالب تصعد بين أشجار خضراء"
   },
   {
     "src": "img/gallery/shms_3266.jpg",
-    "alt": "Orange berries on a thorny desert shrub among bright green leaves"
+    "width": 1200,
+    "height": 1200,
+    "alt": "Orange berries on a thorny desert shrub among bright green leaves",
+    "altAr": "ثمار برتقالية على شجيرة صحراوية شائكة بين أوراق خضراء زاهية"
   },
   {
     "src": "img/gallery/shms_3281.jpg",
-    "alt": "A still pool in a rocky canyon mirroring the cliffs and a pale sky"
+    "width": 1200,
+    "height": 1200,
+    "alt": "A still pool in a rocky canyon mirroring the cliffs and a pale sky",
+    "altAr": "بركة ساكنة في وادٍ صخري تعكس الجروف وسماءً شاحبة"
   },
   {
     "src": "img/gallery/shms_3290.jpg",
-    "alt": "A huge rounded granite boulder behind a thorny shrub, a mushroom-shaped rock beyond"
+    "width": 1200,
+    "height": 1200,
+    "alt": "A huge rounded granite boulder behind a thorny shrub, a mushroom-shaped rock beyond",
+    "altAr": "جلمود جرانيتي ضخم مستدير خلف شجيرة شائكة، ووراءه صخرة على هيئة فطر"
   },
   {
     "src": "img/gallery/shms_3312.jpg",
-    "alt": "A small hollow in red granite holding a pitted, honeycomb-like nest"
+    "width": 1200,
+    "height": 1200,
+    "alt": "A small hollow in red granite holding a pitted, honeycomb-like nest",
+    "altAr": "تجويف صغير في الجرانيت الأحمر فيه عشّ مثقّب يشبه قرص العسل"
   },
   {
     "src": "img/gallery/shms_3350.jpg",
-    "alt": "A brightly coloured playground standing alone on churned desert sand"
+    "width": 1200,
+    "height": 1200,
+    "alt": "A brightly coloured playground standing alone on churned desert sand",
+    "altAr": "ملعب أطفال زاهي الألوان يقف وحيدًا على رمل صحراوي مقلّب"
   },
   {
     "src": "img/gallery/shms_3375.jpg",
-    "alt": "A thin crescent moon beside a weathered sandstone tower at dusk"
+    "width": 1200,
+    "height": 1200,
+    "alt": "A thin crescent moon beside a weathered sandstone tower at dusk",
+    "altAr": "هلال رفيع بجانب برج رملي نحتته الرياح عند الغسق"
   },
   {
     "src": "img/gallery/shms_3410.jpg",
-    "alt": "A rock spire lit warm red against a star-filled night sky"
+    "width": 1200,
+    "height": 1200,
+    "alt": "A rock spire lit warm red against a star-filled night sky",
+    "altAr": "برج صخري مضاء بحمرة دافئة أمام سماء ليلية مرصّعة بالنجوم"
   },
   {
     "src": "img/gallery/shms_3455.jpg",
-    "alt": "A lone bare tree beside an old railway embankment on a hazy desert plain"
+    "width": 1200,
+    "height": 1200,
+    "alt": "A lone bare tree beside an old railway embankment on a hazy desert plain",
+    "altAr": "شجرة جرداء وحيدة بجانب جسر ترابي لسكة حديد قديمة في سهل صحراوي مغبرّ"
   },
   {
     "src": "img/gallery/shms_3547.jpg",
-    "alt": "A small yellow and green striped mosque with a crescent finial beneath bare mountains"
+    "width": 1200,
+    "height": 1200,
+    "alt": "A small yellow and green striped mosque with a crescent finial beneath bare mountains",
+    "altAr": "مسجد صغير مخطّط بالأصفر والأخضر يعلوه هلال، أسفل جبال جرداء"
   }
 ];
