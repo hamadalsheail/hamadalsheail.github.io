@@ -11,6 +11,7 @@
   const video = $('nu-video');
   const out = $('nu-out');
   const retry = $('nu-retry');
+  const flash = $('nu-flash');
 
   // [English, Arabic]
   const MSG = {
@@ -134,6 +135,30 @@
     if (stream) stream.getTracks().forEach((track) => track.stop());
     stream = null;
     video.srcObject = null;
+    flash.hidden = true;
+    flash.setAttribute('aria-pressed', 'false');
+  }
+
+  // The button shows only where the browser can control this camera's light
+  // (rear phone cameras in Chrome on Android and in recent iPhone Safari).
+  function offerFlash() {
+    const track = stream.getVideoTracks()[0];
+    const can = track && track.getCapabilities ? track.getCapabilities().torch : false;
+    flash.hidden = !(Array.isArray(can) ? can.includes(true) : can);
+  }
+
+  async function toggleFlash() {
+    const track = stream && stream.getVideoTracks()[0];
+    if (!track) return;
+    // Our own record of the state: iOS 18 reports the previous one after a change.
+    const on = flash.getAttribute('aria-pressed') !== 'true';
+    const current = run;
+    try {
+      await track.applyConstraints({ advanced: [{ torch: on }] });
+      if (current === run) flash.setAttribute('aria-pressed', String(on));
+    } catch (error) {
+      if (current === run) flash.hidden = true;
+    }
   }
 
   function cameraError(error) {
@@ -168,6 +193,8 @@
       stopCamera();
       return showMessage(cameraError(error), { onRetry: startCamera });
     }
+    if (current !== run) return;
+    offerFlash();
     scan(current);
   }
 
@@ -497,6 +524,7 @@
 
   $('nu-open').addEventListener('click', startCamera);
   $('nu-next').addEventListener('click', startCamera);
+  flash.addEventListener('click', toggleFlash);
   $('nu-stop').addEventListener('click', () => { stopCamera(); show('nu-start'); });
 
   // Phones freeze the camera in the background, so close it and offer a fresh start.
