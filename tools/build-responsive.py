@@ -4,8 +4,8 @@
     python3 tools/build-responsive.py            # only the missing copies
     python3 tools/build-responsive.py --force    # all of them, after replacing a photo
 
-Covers the series photos used in photography.html and everything in
-img/gallery/. Copies go to img/w/<width>/<name>.webp; the originals are not
+Covers the series photos used in photography.html, everything in img/gallery/,
+and the printed zines on /zine (img/zine-*.jpg). Copies go to img/w/<width>/<name>.webp; the originals are not
 touched, and the photo viewer still opens them. Needs Pillow.
 """
 
@@ -25,7 +25,8 @@ def sources():
     page = (ROOT / "photography.html").read_text(encoding="utf-8")
     series = [ROOT / "img" / name for name in re.findall(r'include photo\.html src="([^"]+)"', page)]
     gallery = [p for p in sorted((ROOT / "img" / "gallery").iterdir()) if p.suffix.lower() in EXTENSIONS]
-    return series + gallery
+    zine = sorted((ROOT / "img").glob("zine-*.jpg"))
+    return series + gallery + zine
 
 
 def build(force=False) -> int:
