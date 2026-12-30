@@ -88,10 +88,19 @@ sitemap: false
     <div id="nu-meal-out" tabindex="-1"></div>
     <div class="nu-actions">
       <button type="button" class="nu-btn" id="nu-meal-scan"></button>
+      <button type="button" class="nu-btn nu-plain" id="nu-meal-food"><span data-lang="en">Add food without a barcode</span><span data-lang="ar">أضف طعامًا بلا باركود</span></button>
       <button type="button" class="nu-btn nu-plain" id="nu-meal-clear"><span data-lang="en">Start a new meal</span><span data-lang="ar">ابدأ وجبة جديدة</span></button>
       <button type="button" class="nu-btn nu-plain" id="nu-meal-undo"><span data-lang="en">Undo clear</span><span data-lang="ar">استعد الوجبة</span></button>
       <button type="button" class="nu-btn nu-plain" id="nu-meal-back"><span data-lang="en">Back</span><span data-lang="ar">رجوع</span></button>
     </div>
+  </section>
+
+  <!-- Foods without a barcode, to add to a meal. -->
+  <section class="nu-panel" id="nu-foods" tabindex="-1" hidden>
+    <h2 class="nu-meal-title"><span data-lang="en">Food without a barcode</span><span data-lang="ar">طعام بلا باركود</span></h2>
+    <label class="nu-search"><span><span data-lang="en">Search the list</span><span data-lang="ar">ابحث في القائمة</span></span><input type="search" id="nu-food-search" autocomplete="off" dir="auto"></label>
+    <div id="nu-food-out"></div>
+    <div class="nu-actions"><button type="button" class="nu-btn nu-plain" id="nu-food-back"><span data-lang="en">Back to the meal</span><span data-lang="ar">رجوع إلى الوجبة</span></button></div>
   </section>
 
   <!-- Shown when the database has no score: the numbers are typed in from the label. -->
@@ -151,6 +160,7 @@ sitemap: false
 <script src="https://cdn.jsdelivr.net/npm/barcode-detector@3.2.6/dist/iife/ponyfill.js" integrity="sha384-SC+eeXw6D/wcY+7WXZ/FOrAewXC8KjstorLGl/wE/i/pnh5n3WzfaIuDyOHylAof" crossorigin="anonymous" defer></script>
 <script src="/nutri/grade.js?v={{ site.time | date: '%s' }}" defer></script>
 <script src="/nutri/meal.js?v={{ site.time | date: '%s' }}" defer></script>
+<script src="/nutri/foods.js?v={{ site.time | date: '%s' }}" defer></script>
 <script src="/nutri/nutri.js?v={{ site.time | date: '%s' }}" defer></script>
 </body>
 </html>

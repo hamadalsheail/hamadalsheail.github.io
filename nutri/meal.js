@@ -24,7 +24,9 @@
     const amount = weigh(items);
     const per100 = (key) => total(items, key) / amount * 100;
     const values = { sweeteners: items.some((item) => item.sweeteners) };
-    for (const key of ['energy', 'fat', 'saturated', 'sugars', 'salt', 'proteins', 'fiber', 'fruits']) values[key] = per100(key);
+    for (const key of ['energy', 'fat', 'saturated', 'sugars', 'salt', 'proteins', 'fiber']) values[key] = per100(key);
+    // Olive oil counts as fruit when a fat is scored, but not in other dishes.
+    values.fruits = total(type === 'fat' ? items : items.filter((item) => item.type !== 'fat'), 'fruits') / amount * 100;
     return root.nutriGrade(type, values);
   }
 

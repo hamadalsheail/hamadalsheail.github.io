@@ -238,6 +238,28 @@ html[lang="en"] .nu-scale .is-on { padding-top: 0.5rem; } /* Newsreader capitals
 .nu-item-remove:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .nu-drinks + .nu-basis-note { margin-top: 1.25rem; }
 
+#nu-foods { outline: none; }
+.nu-search { display: block; margin-bottom: 1.25rem; }
+.nu-search input {
+  display: block;
+  width: 100%;
+  min-height: 3rem;
+  margin-top: 0.3rem;
+  padding: 0.3rem 0.9rem;
+  border: 1px solid var(--ink-soft);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit; /* 16px or more, or iPhones zoom in on focus */
+}
+.nu-search input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+#nu-food-out { margin-bottom: 1.75rem; }
+#nu-food-out h3 { margin: 1.25rem 0 0.5rem; font-size: 1.1rem; }
+.nu-food-list { display: flex; flex-wrap: wrap; gap: 0.5rem; list-style: none; margin: 0; padding: 0; }
+.nu-food-list button { min-height: 2.75rem; padding: 0.3rem 1rem; border: 1px solid var(--ink-soft); border-radius: 999px; background: transparent; color: var(--ink); font: inherit; cursor: pointer; }
+.nu-food-list button:hover { background: var(--hover-deep); }
+.nu-food-list button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
 /* ---------- Nutrition facts ----------
    Boxed like the panel printed on packages: heavy rules, bold names. */
 

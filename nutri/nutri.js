@@ -63,8 +63,10 @@
     mealBasis: ['The foods are scored together, as if mixed into one dish. The letter rates the mix, not how much you eat, so check the calories too.', 'تُقيَّم الأطعمة معًا كأنها طبق واحد. والحرف يقيّم المزيج لا الكمية، فانظر إلى السعرات أيضًا.'],
     mealNoFiber: ['Fiber is missing for some products and counted as zero, so the real score may be better.', 'الألياف غير مذكورة لبعض المنتجات وحُسبت صفرًا، فقد يكون التقييم الحقيقي أفضل.'],
     mealDoubt: ['Some products have values that cannot be right, so this score may be wrong. They are marked below.', 'لبعض المنتجات قيم لا يمكن أن تكون صحيحة، فقد يكون التقييم خاطئًا. وهي محددة أدناه.'],
+    noFood: ['Nothing in the list matches. Try a simpler word.', 'لا يوجد ما يطابق بحثك في القائمة. جرّب كلمة أبسط.'],
+    plainFood: ['Typical values from the food database of the US Department of Agriculture. Cooked foods are plain, so add the oil, ghee and salt you cook with from the same list.', 'قيم معتادة من قاعدة بيانات الأغذية في وزارة الزراعة الأمريكية. الأطعمة المطبوخة بلا إضافات، فأضف من القائمة نفسها ما تطبخ به من زيت وسمن وملح.'],
     checkValues: ['Values look wrong', 'قيم غير صحيحة'],
-    mealEmpty: ['Scan each product in the meal and enter how much of it you eat. The page adds them up and gives the meal one score, with a separate one for drinks.', 'امسح كل منتج في الوجبة وأدخل الكمية التي تتناولها منه، فتجمعها الصفحة وتعطي الوجبة تقييمًا واحدًا، وللمشروبات تقييمًا منفصلًا.'],
+    mealEmpty: ['Scan each product in the meal, or pick foods without a barcode from the list, and enter how much you eat. The page adds them up and gives the meal one score, with a separate one for drinks.', 'امسح كل منتج في الوجبة، أو اختر من القائمة الأطعمة التي بلا باركود، وأدخل الكمية التي تتناولها، فتجمعها الصفحة وتعطي الوجبة تقييمًا واحدًا، وللمشروبات تقييمًا منفصلًا.'],
     scanFirst: ['Scan first product', 'امسح أول منتج'],
     scanAnother: ['Add another product', 'أضف منتجًا آخر'],
   };
@@ -134,7 +136,7 @@
   }
 
   function show(id) {
-    for (const panel of ['nu-start', 'nu-scan', 'nu-result', 'nu-label', 'nu-meal']) $(panel).hidden = panel !== id;
+    for (const panel of ['nu-start', 'nu-scan', 'nu-result', 'nu-label', 'nu-meal', 'nu-foods']) $(panel).hidden = panel !== id;
   }
 
   function showResult(nodes, onRetry) {
@@ -310,14 +312,17 @@
     return node;
   }
 
-  // entered: the numbers were typed in from the label, not read from the database.
+  // entered: { type }, for numbers typed in from the label rather than read from the
+  // database. A food from the list in foods.js has a portion as well.
   function showProduct(product, code, entered) {
     const grade = String(product.nutrition_grades || '').toUpperCase();
     const nodes = [];
 
     if (/^[A-E]$/.test(grade)) {
       nodes.push(gradeScale(grade), whyLine(grade, product));
-      if (entered) {
+      if (entered && entered.portion) {
+        nodes.push(both('p', 'nu-basis-note', MSG.plainFood));
+      } else if (entered) {
         nodes.push(both('p', 'nu-basis-note', MSG.calculated));
         if (entered.noFiber) nodes.push(both('p', 'nu-basis-note', MSG.noFiber));
         nodes.push(labelButton('edit', product, code));
@@ -340,7 +345,7 @@
       });
       nodes.push(meta);
     }
-    nodes.push(codeLine(code));
+    if (!(entered && entered.portion)) nodes.push(codeLine(code));
     if (/^[A-E]$/.test(grade)) nodes.push(mealAdder(product, code, entered));
     nodes.push(factsPanel(product, entered));
     showResult(nodes);
@@ -825,7 +830,12 @@
     const button = both('button', 'nu-btn', MSG.addToMeal);
     button.type = 'submit';
     box.append(label);
-    if (item.unit === 'g') box.append(both('p', 'nu-basis-note', MSG.amountHint));
+    if (entered && entered.portion) {
+      const [size, en, ar] = entered.portion;
+      box.append(both('p', 'nu-basis-note', [size + ' ' + item.unit + ' is about ' + en + '.', size + ' ' + UNIT_AR[item.unit] + ' تساوي تقريبًا: ' + ar + '.']));
+    } else if (item.unit === 'g') {
+      box.append(both('p', 'nu-basis-note', MSG.amountHint));
+    }
     box.append(error, button);
     input.addEventListener('input', () => { input.removeAttribute('aria-invalid'); error.replaceChildren(); });
     box.addEventListener('submit', (event) => {
@@ -920,6 +930,62 @@
     return row;
   }
 
+  /* Foods without a barcode, from foods.js. */
+
+  // Spelling variants that people type for the same Arabic word, and case.
+  function plain(text) {
+    return text.toLowerCase().replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').trim();
+  }
+
+  function openFood([id, type, en, ar, values, fruits, portion]) {
+    const [kcal, proteins, fat, carbs, fiber, sugars, saturated, salt] = [0, 1, 3, 2, 4, 5, 6, 7].map((i) => values[i]);
+    const data = window.nutriGrade(type, { energy: kcal * KJ_PER_KCAL, proteins, fat, fiber, sugars, saturated, salt, fruits });
+    showProduct({
+      product_name_en: en,
+      product_name_ar: ar,
+      product_name: en,
+      product_quantity_unit: type === 'drink' || type === 'water' ? 'ml' : 'g',
+      serving_quantity: portion[0],
+      nutrition_grades: data.grade,
+      nutriscore_data: data,
+      nutriments: {
+        'energy-kcal_100g': kcal, energy_100g: kcal * KJ_PER_KCAL, proteins_100g: proteins, carbohydrates_100g: carbs, fat_100g: fat, fiber_100g: fiber,
+        sugars_100g: sugars, 'saturated-fat_100g': saturated, salt_100g: salt, sodium_100g: salt / SALT_PER_SODIUM,
+      },
+    }, 'food:' + id, { type, portion });
+    $('nu-result-meal').hidden = false; // the way back when the wrong food was picked
+    window.scrollTo(0, 0);
+  }
+
+  function drawFoods() {
+    const wanted = plain($('nu-food-search').value);
+    const nodes = [];
+    for (const [title, foods] of window.nutriFoods) {
+      const found = foods.filter((food) => plain(food[2]).includes(wanted) || plain(food[3]).includes(wanted));
+      if (!found.length) continue;
+      const list = el('ul', 'nu-food-list');
+      for (const food of found) {
+        const button = both('button', '', [food[2], food[3]]);
+        button.type = 'button';
+        button.addEventListener('click', () => openFood(food));
+        const row = el('li');
+        row.append(button);
+        list.append(row);
+      }
+      nodes.push(both('h3', '', title), list);
+    }
+    if (!nodes.length) nodes.push(both('p', '', MSG.noFood));
+    $('nu-food-out').replaceChildren(...nodes);
+  }
+
+  function openFoods() {
+    $('nu-food-search').value = '';
+    drawFoods();
+    show('nu-foods');
+    $('nu-foods').focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }
+
   function drawMeal() {
     const nodes = [];
     if (meal.length) {
@@ -956,6 +1022,9 @@
   }
 
   $('nu-meal-scan').addEventListener('click', startCamera);
+  $('nu-meal-food').addEventListener('click', openFoods);
+  $('nu-food-search').addEventListener('input', drawFoods);
+  $('nu-food-back').addEventListener('click', openMeal);
   $('nu-meal-clear').addEventListener('click', () => replaceMeal([], meal));
   $('nu-meal-undo').addEventListener('click', () => replaceMeal(cleared, []));
   $('nu-meal-back').addEventListener('click', () => show('nu-start'));
