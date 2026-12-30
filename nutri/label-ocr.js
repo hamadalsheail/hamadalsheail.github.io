@@ -163,19 +163,28 @@
   // that looks like it.
   const AS_EASTERN = { 0: '٥', 1: '١', 7: '٦', 9: '٩' }, AS_WESTERN = { '٥': '0', '١': '1', '٦': '7', '٩': '9' };
 
-  // The line in grey, stretched to its own darkest and lightest parts.
+  // The line in grey. Each column is judged against those around it, so that a
+  // shadow or glare along the line evens out.
+  const AROUND = 48;
   function numberInput({ data, width, used }) {
-    const plane = width * LINE_HEIGHT, grey = new Float32Array(plane), sample = [];
-    for (let y = 0; y < LINE_HEIGHT; y++) for (let x = 0; x < used; x++) {
-      const k = y * width + x;
-      grey[k] = (0.114 * data[k] + 0.587 * data[k + plane] + 0.299 * data[k + 2 * plane] + 1) * 127.5;
-      if (!(x & 1 || y & 1)) sample.push(grey[k]);
+    const plane = width * LINE_HEIGHT, grey = new Float32Array(plane), sum = [0], squares = [0];
+    for (let x = 0; x < used; x++) {
+      let total = 0, square = 0;
+      for (let y = 0; y < LINE_HEIGHT; y++) {
+        const k = y * width + x;
+        const v = grey[k] = (0.114 * data[k] + 0.587 * data[k + plane] + 0.299 * data[k + 2 * plane] + 1) * 127.5;
+        total += v; square += v * v;
+      }
+      sum.push(sum[x] + total / LINE_HEIGHT); squares.push(squares[x] + square / LINE_HEIGHT);
     }
-    sample.sort((a, b) => a - b);
-    const low = sample[Math.floor(sample.length * 0.02)], high = sample[Math.floor((sample.length - 1) * 0.98)];
-    for (let y = 0; y < LINE_HEIGHT; y++) for (let x = 0; x < used; x++) {
-      const k = y * width + x;
-      grey[k] = Math.max(-1.5, Math.min(1.5, (grey[k] - low) / Math.max(high - low, 8) * 2 - 1));
+    const spread = (from, to) => {
+      const mean = (sum[to] - sum[from]) / (to - from);
+      return { mean, by: Math.sqrt(Math.max(0, (squares[to] - squares[from]) / (to - from) - mean * mean)) };
+    };
+    const whole = spread(0, used).by;
+    for (let x = 0; x < used; x++) {
+      const { mean, by } = spread(Math.max(0, x - AROUND), Math.min(used, x + AROUND + 1)), range = 1.6 * Math.max(by, whole * 0.35, 4);
+      for (let y = 0; y < LINE_HEIGHT; y++) { const k = y * width + x; grey[k] = Math.max(-1.8, Math.min(1.8, (grey[k] - mean) / range)); }
     }
     return grey;
   }
