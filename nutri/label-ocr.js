@@ -13,7 +13,7 @@
   const GROW = 1.5;         // the finder marks the core of a line, so grow it back
   const LINE_HEIGHT = 48;   // the reader's fixed input height
   const LINE_MAX = 1600;
-  const FAINT_POINT = 0.02;
+  const APART = 17;         // steps between two digits that are not one number
 
   // An image is { data: RGBA bytes, width, height }, as canvas gives it.
 
@@ -142,55 +142,84 @@
 
   // Turns the reader's scores into text. `allowed` lists the class numbers this
   // reader may use; the rest of its alphabet can only be a misreading here.
-  function decode(scores, steps, classes, alphabet, allowed, arabic) {
-    let text = '', sum = 0, count = 0, last = 0, point = 0;
+  function decode(scores, steps, classes, alphabet, allowed) {
+    let text = '', sum = 0, count = 0, last = 0;
     const at = [];
-    const digit = /[٠-٩]/, points = arabic ? allowed.filter((k) => /[.,،٫٬]/.test(alphabet[k])) : [];
     for (let t = 0; t < steps; t++) {
       const row = t * classes;
       let best = 0, high = scores[row];
       for (const k of allowed) if (scores[row + k] > high) { high = scores[row + k]; best = k; }
-      for (const k of points) point = Math.max(point, scores[row + k]);
-      if (best && best !== last) {
-        // The Arabic decimal comma is small and easily passed over; a faint
-        // trace of one between two digits is enough.
-        if (point > FAINT_POINT && digit.test(alphabet[best]) && digit.test(text.slice(-1))) { text += '٫'; at.push(t - 0.5); }
-        text += alphabet[best]; at.push(t); sum += high; count++;
-        point = 0;
-      }
+      if (best && best !== last) { text += alphabet[best]; at.push(t); sum += high; count++; }
       last = best;
     }
     return { text, score: count ? sum / count : 0, at };
   }
 
-  // Where the numbers are in a line of Arabic, as parts of its width. Digits
-  // beside Arabic words are often misread, 0 as ٥ above all, so read() looks at
-  // each number again on its own. `at` holds the place of every letter. Where a
-  // unit is read with no number, the gap beside it is looked at.
-  function numberPlaces(text, at, height) {
-    const places = [], letters = [...text];
-    if ((text.match(/[\u0621-\u064a]/g) || []).length < 2) return places;
-    const edge = (i, j) => (j < 0 ? at[i] - height * 0.5 : j >= at.length ? at[i] + height * 0.5 : (at[i] + at[j]) / 2);
-    for (const run of text.matchAll(/(?:(?<![\u0621-\u064a])و ?[.,٫،] ?)?[\d٠-٩](?:(?:[\d٠-٩.,٫،]| (?=[٠-٩]))*[\d٠-٩])?(?:[.,٫،] ?و(?![\u0621-\u064a]))?/g)) {
-      const from = run.index, to = from + run[0].length;
-      places.push({ from, to, start: edge(from, from - 1), end: edge(to - 1, to) });
+  // The number reader: a small network that sees only numbers in a line and
+  // passes over the words. It knows ٠-٩, 0-9, the decimal point or comma and
+  // the percent sign, one step for every two pixels.
+  const SIGNS = ['', ...'٠١٢٣٤٥٦٧٨٩0123456789.%'];
+  // A digit read in the other script than the rest of its number is the one
+  // that looks like it.
+  const AS_EASTERN = { 0: '٥', 1: '١', 7: '٦', 9: '٩' }, AS_WESTERN = { '٥': '0', '١': '1', '٦': '7', '٩': '9' };
+
+  // The line in grey, stretched to its own darkest and lightest parts.
+  function numberInput({ data, width, used }) {
+    const plane = width * LINE_HEIGHT, grey = new Float32Array(plane), sample = [];
+    for (let y = 0; y < LINE_HEIGHT; y++) for (let x = 0; x < used; x++) {
+      const k = y * width + x;
+      grey[k] = (0.114 * data[k] + 0.587 * data[k + plane] + 0.299 * data[k + 2 * plane] + 1) * 127.5;
+      if (!(x & 1 || y & 1)) sample.push(grey[k]);
     }
-    if (!places.length) {
-      let i = -1, j = 0, widest = height * 0.9;
-      const marks = letters.map((letter, k) => (letter === ' ' ? -1 : k)).filter((k) => k >= 0);
-      for (let k = 1; k < marks.length; k++) {
-        const gap = at[marks[k]] - at[marks[k - 1]];
-        if (gap > widest) { widest = gap; i = marks[k - 1]; j = marks[k]; }
-      }
-      if (i < 0) {
-        const unit = text.match(/^[^\u0621-\u064a]*(?:مارغلم|مارجلم|مغلم|مجلم|مارغ|مارج|مغ|مج|غم|لم|غ)(?![\u0621-\u064a]{2})/);
-        i = unit ? unit[0].length - 1 : -1;
-        j = marks.find((k) => k > i);
-      }
-      const start = i < 0 ? 0 : at[i] + height * 0.2, end = j !== undefined ? at[j] - height * 0.2 : start;
-      if (end - start > height * 0.3) places.push({ from: i + 1, to: j, start, end });
+    sample.sort((a, b) => a - b);
+    const low = sample[Math.floor(sample.length * 0.02)], high = sample[Math.floor((sample.length - 1) * 0.98)];
+    for (let y = 0; y < LINE_HEIGHT; y++) for (let x = 0; x < used; x++) {
+      const k = y * width + x;
+      grey[k] = Math.max(-1.5, Math.min(1.5, (grey[k] - low) / Math.max(high - low, 8) * 2 - 1));
     }
-    return places.slice(0, 3);
+    return grey;
+  }
+
+  // The numbers of a line: [{ text, percent, eastern, start, end, score }], with
+  // start and end as parts of the line's width.
+  async function readNumbers(ort, session, input) {
+    const result = await run(ort, session, numberInput(input), [1, 1, LINE_HEIGHT, input.width]);
+    const [, steps, classes] = result.dims, scores = result.data, marks = [];
+    let last = 0;
+    for (let t = 0; t < Math.min(steps, Math.ceil(input.used / 2)); t++) {
+      const row = t * classes;
+      let best = 0;
+      for (let k = 1; k < classes; k++) if (scores[row + k] > scores[row + best]) best = k;
+      if (best) {
+        const score = scores[row + best], mark = marks[marks.length - 1];
+        if (best !== last) marks.push({ sign: best, from: t, to: t, score }); else { mark.to = t; mark.score = Math.max(mark.score, score); }
+      }
+      last = best;
+    }
+    const groups = [];
+    for (const mark of marks) {
+      const group = groups[groups.length - 1];
+      if (group && mark.from - group[group.length - 1].to < APART) group.push(mark); else groups.push([mark]);
+    }
+    const numbers = [];
+    for (const group of groups) {
+      const parts = [[]];
+      for (const mark of group) if (SIGNS[mark.sign] === '%') parts.push([]); else parts[parts.length - 1].push(mark);
+      const percent = parts.length > 1;
+      for (const part of parts) {
+        while (part.length && SIGNS[part[0].sign] === '.') part.shift();
+        while (part.length && SIGNS[part[part.length - 1].sign] === '.') part.pop();
+        if (!part.length) continue;
+        const east = part.reduce((sum, { sign, score }) => sum + (sign <= 10 ? score : sign <= 20 ? -score : 0), 0) > 0;
+        numbers.push({
+          text: part.map(({ sign }) => (sign > 20 ? '.' : (sign <= 10) === east ? SIGNS[sign]
+            : (east ? AS_EASTERN : AS_WESTERN)[SIGNS[sign]] || SIGNS[(sign - 1) % 10 + (east ? 1 : 11)])).join(''),
+          percent, eastern: east, score: Math.min(...part.map((mark) => mark.score)),
+          start: part[0].from * 2 / input.used, end: (part[part.length - 1].to + 1) * 2 / input.used,
+        });
+      }
+    }
+    return numbers;
   }
 
   async function run(ort, session, data, dims) {
@@ -198,41 +227,47 @@
     return result[session.outputNames[0]];
   }
 
-  async function readLine(ort, { session, alphabet, allowed, arabic }, input) {
+  async function readLine(ort, { session, alphabet, allowed }, input) {
     const scores = await run(ort, session, input.data, [1, 3, LINE_HEIGHT, input.width]);
-    const line = decode(scores.data, scores.dims[1], scores.dims[2], alphabet, allowed, arabic);
+    const line = decode(scores.data, scores.dims[1], scores.dims[2], alphabet, allowed);
     line.at = line.at.map((t) => (t + 0.5) / scores.dims[1] * input.width / input.used);
     return line;
   }
 
-  // readers: [{ session, alphabet, allowed, arabic }]. Gives each line's box and
-  // its text according to every reader. The Arabic reader's letters are in the
-  // order they stand on the pack, left to right; `numbers` holds the second look.
+  // readers: [{ session, alphabet, allowed, numbers }]. Gives each line's box and
+  // its text according to every reader. The Arabic reader, the one with `numbers`,
+  // gives its letters in the order they stand on the pack, left to right, with
+  // their places (`at`) and the numbers of the line.
   async function read(ort, finder, readers, image, onProgress) {
     const input = finderInput(image);
     const map = await run(ort, finder, input.data, [1, 3, input.height, input.width]);
     const boxes = lines(map.data, input.width, input.height, image);
     const result = [];
     for (const box of boxes) {
-      const [a, b, , d] = box, line = lineInput(image, box), texts = [];
+      const line = lineInput(image, box), texts = [];
       for (const reader of readers) {
-        const { text, score, at } = await readLine(ort, reader, line), said = { text, score };
-        if (reader.arabic) {
-          const height = Math.hypot(d[0] - a[0], d[1] - a[1]) / Math.max(1, Math.hypot(b[0] - a[0], b[1] - a[1]));
-          said.numbers = [];
-          for (const { from, to, start, end } of numberPlaces(text, at, height)) {
-            const along = (p) => { const q = Math.min(1, Math.max(0, p)); return [q * (b[0] - a[0]), q * (b[1] - a[1])]; };
-            const [s, e] = [along(start), along(end)];
-            const part = lineInput(image, [[a[0] + s[0], a[1] + s[1]], [a[0] + e[0], a[1] + e[1]], null, [d[0] + s[0], d[1] + s[1]]]);
-            const reads = [];
-            for (const again of readers) { const r = await readLine(ort, again, part); reads.push({ text: r.text, score: r.score }); }
-            said.numbers.push({ from, to, reads });
-          }
-        }
-        texts.push(said);
+        const { text, score, at } = await readLine(ort, reader, line);
+        texts.push(reader.numbers ? { text, score, at, numbers: await readNumbers(ort, reader.numbers, line) } : { text, score });
       }
       result.push({ box, texts });
       if (onProgress) onProgress(result.length / boxes.length);
+    }
+    return result;
+  }
+
+  // Looks for numbers in the given strips, for rows where none was found: a lone
+  // ٠ is a dot too small for the text finder. Gives one line for each number.
+  async function readStrips(ort, session, image, strips) {
+    const result = [];
+    for (const [a, b, c, d] of strips) {
+      const w = Math.hypot(b[0] - a[0], b[1] - a[1]), h = Math.hypot(d[0] - a[0], d[1] - a[1]);
+      if (w < h * 0.5) continue;
+      for (const number of await readNumbers(ort, session, lineInput(image, [a, b, c, d]))) {
+        const along = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t], pad = h * 0.3 / w;
+        const from = Math.max(0, number.start - pad), to = Math.min(1, number.end + pad);
+        const box = [along(a, b, from), along(a, b, to), along(d, c, to), along(d, c, from)];
+        result.push({ box, texts: [{ text: '', score: 0 }, { text: '', score: 0, at: [], numbers: [{ ...number, start: 0, end: 1 }] }] });
+      }
     }
     return result;
   }
@@ -251,5 +286,5 @@
   // What the Arabic reader may use, out of the marks and scripts it knows.
   const ARABIC = /^[ -~،٪٫٬\u0621-\u063a\u0641-\u064a٠-٩]$/;
 
-  root.LabelOcr = { read, alphabetOf, allow, ARABIC };
+  root.LabelOcr = { read, readStrips, alphabetOf, allow, ARABIC };
 })(typeof self !== 'undefined' ? self : globalThis);

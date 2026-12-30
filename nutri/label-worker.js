@@ -41,6 +41,14 @@
   async function scan(ort, models, image, onProgress = () => {}) {
     const look = (picture, from, to) => root.LabelOcr.read(ort, models.finder, models.readers, picture,
       (part) => onProgress(from + (to - from) * part));
+    const numbers = models.readers.map((reader) => reader.numbers).find(Boolean);
+    // Reads the lines, then looks again at the rows that have a name and no number.
+    const parse = async (lines, picture) => {
+      const result = root.LabelParse.parse(lines);
+      if (!numbers || !result.missing || !result.missing.length) return result;
+      const more = await root.LabelOcr.readStrips(ort, numbers, picture, result.missing);
+      return more.length ? root.LabelParse.parse([...lines, ...more]) : result;
+    };
     const sure = (result) => Object.keys(result.values).length - result.check.length / 2;
 
     let picture = image, first = await look(image, 0.05, 0.4), place = root.LabelParse.locate(first);
@@ -53,10 +61,9 @@
         if (found) { picture = turned; first = lines; place = found; break; }
       }
     }
-    const whole = root.LabelParse.parse(first);
+    const whole = await parse(first, picture);
     if (!place) return whole;
-    const closer = await look(cut(picture, place), 0.4, 1);
-    const near = root.LabelParse.parse(closer);
+    const label = cut(picture, place), near = await parse(await look(label, 0.4, 1), label);
     return sure(near) >= sure(whole) ? merge(near, whole) : merge(whole, near);
   }
 
@@ -64,7 +71,11 @@
   // differently, is kept but marked for a check.
   function merge(best, other) {
     const values = { ...other.values, ...best.values }, check = new Set(best.check);
-    for (const name of Object.keys(values)) if (best.values[name] !== other.values[name]) check.add(name);
+    for (const name of Object.keys(values)) {
+      if (best.values[name] === other.values[name]) continue;
+      if (check.has(name) && name in other.values && !other.check.includes(name)) values[name] = other.values[name];
+      check.add(name);
+    }
     return { values, check: [...check] };
   }
 
@@ -79,8 +90,8 @@
   root.ort.env.wasm.wasmPaths = RUNTIME;
   root.ort.env.wasm.numThreads = 1; // more need headers GitHub Pages cannot send
 
-  const STORE = 'nutri-reader-2'; // raise the number when a file in models/ changes
-  const FILES = { 'models/find.onnx': 1780590, 'models/latin.onnx': 12107336, 'models/latin.txt': 188, 'models/arabic.onnx': 7998947, 'models/arabic.txt': 2369 };
+  const STORE = 'nutri-reader-3'; // raise the number when a file in models/ changes
+  const FILES = { 'models/find.onnx': 1780590, 'models/latin.onnx': 12107336, 'models/latin.txt': 188, 'models/arabic.onnx': 7998947, 'models/arabic.txt': 2369, 'models/numbers.onnx': 2399005 };
 
   // The files are kept on the device after the first use, so they download once.
   async function get(path, onBytes) {
@@ -104,13 +115,13 @@
   async function load(onProgress) {
     const total = Object.values(FILES).reduce((sum, size) => sum + size);
     let done = 0;
-    const [find, latin, latinList, arabic, arabicList] = await Promise.all(Object.keys(FILES).map((path) => get(path, (n) => onProgress((done += n) / total))));
+    const [find, latin, latinList, arabic, arabicList, numbers] = await Promise.all(Object.keys(FILES).map((path) => get(path, (n) => onProgress((done += n) / total))));
     const session = (bytes) => root.ort.InferenceSession.create(bytes, { logSeverityLevel: 3 });
     const reader = async (bytes, list, letters, more) => {
       const alphabet = root.LabelOcr.alphabetOf(new TextDecoder().decode(list));
       return { session: await session(bytes), alphabet, allowed: root.LabelOcr.allow(alphabet, letters), ...more };
     };
-    return { finder: await session(find), readers: [await reader(latin, latinList, /./), await reader(arabic, arabicList, root.LabelOcr.ARABIC, { arabic: true })] };
+    return { finder: await session(find), readers: [await reader(latin, latinList, /./), await reader(arabic, arabicList, root.LabelOcr.ARABIC, { numbers: await session(numbers) })] };
   }
 
   root.onmessage = async ({ data }) => {

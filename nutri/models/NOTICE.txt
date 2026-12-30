@@ -5,3 +5,7 @@ arabic.onnx is PP-OCRv5 mobile for Arabic (text recognition), unchanged.
 All are from PaddleOCR (https://github.com/PaddlePaddle/PaddleOCR),
 Copyright PaddlePaddle Authors, Apache License 2.0
 (https://www.apache.org/licenses/LICENSE-2.0).
+
+numbers.onnx, which reads the digits 0-9 and ٠-٩, was trained for this page on
+drawn practice lines set in open fonts (SIL Open Font License, from Fontsource).
+No font files are included.

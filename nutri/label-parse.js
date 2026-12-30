@@ -5,13 +5,15 @@
 (function (root) {
   'use strict';
 
+  const SURE = 0.6; // below this, a digit of the number reader needs a check
+
   // The rows of a label. The order matters: the first match wins.
   const ROWS = [
     ['skip', /\btrans|calcium|\biron\b|potass|vitamin|caffeine|cholest|unsat|poly|mono|متحول|كوليست|كولست|كالسيوم|حديد|بوتاسيوم|فيتامين|كافيين|غير مشبع/i],
     ['added', /add|\bwithin|in[ce]l?ud|مضاف|تتضمن|يتضمن/i],
     ['saturated', /satur|urated|saturabed|\bsat\W{0,2}fat|مشبع/i],
     ['fromFat', /from\s*fat|من الدهون/i],
-    ['fat', /tot\w{0,3}\s*f[ao]|\bf[ao]t(?![a-z])|الدهون|دهون/i],
+    ['fat', /tot\w{0,3}\s*f[ao]|\bf[ao]t(?![a-z])|الدهون|دهون|(?<![\u0621-\u064a])(?:ال)?دهن(?![\u0621-\u064a])/i],
     ['sodium', /sod[il]u|odium|صوديوم/i],
     ['salt', /\bsalt\b|(^|\s)ملح/i],
     ['carbs', /carb|cabohy|كربو|كاربو/i],
@@ -27,11 +29,14 @@
       .replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '')
       .replace(/[٠-٩]/g, (d) => d.charCodeAt(0) - 0x660)
       .replace(/٪/g, '%')
+      .replace(/%(?=\s*ك?\s*كالوري)/g, '')
       .replace(/(\d)\s?[٫،,]\s?(\d{1,2})(?!\d)/g, '$1.$2')
       .replace(/(\d)\s?\.\s?(\d)/g, '$1.$2')
       .replace(/(?<![\d.])0(\d)(?![\d.])/g, '0.$1')
       .replace(/(^|[^\w.])[oO]\s?(?=m?g(?![a-z]{2}))/g, '$10 ')
       .replace(/(^|[^\w.])S\s?(?=m?g(?![a-z]{2}))/g, '$15 ')
+      .replace(/(?<![\u0621-\u064a])م[ليى]{2,3}\s*(?:[جغ]رام|[جغ]م?)(?![\u0621-\u064a])/g, 'mg')
+      .replace(/(?<![\u0621-\u064a])ا(?=(?:[جغ]رام|[جغ]م)(?![\u0621-\u064a]))/g, '1 ')
       .replace(/(?<![\u0621-\u064a])م(?:ل[غفعج]|[غفع]ل|ج|غ)(?:رام|[مج])?(?![\u0621-\u064a])/g, 'mg')
       .replace(/(\d)\s*(?:[غعج]رام|[غعج][مجل]?)(?![\u0621-\u064a])/g, '$1 g')
       .replace(/(\d)\s*مل(?![\u0600-\u06ff])/g, '$1 ml');
@@ -79,57 +84,74 @@
       .replace(/[\w٠-٩](?:[\w٠-٩.,٫،]*[\w٠-٩])?/g, (run) => [...run].reverse().join(''));
   }
 
-  // Which digits an Arabic label uses, 0-9 or ٠-٩, by how well each reader does on
-  // the numbers alone. The two look alike in places, so it is settled once for the
-  // whole label: ٥ is a zero on one and a five on the other.
-  function usesWesternDigits(lines) {
-    let sum = 0, count = 0;
-    for (const { texts: [, arabic] } of lines) for (const { reads: [latin, own] } of arabic.numbers) {
-      if (/[a-z]{3}/i.test(latin.text)) continue; // English printed on the same line
-      count++;
-      sum += /^\s*\d+(\.\d+)?\W*$/.test(latin.text) ? latin.score : -0.7;
-      if (/[٠-٩]/.test(own.text)) sum -= own.score;
+  const bare = (text) => text.replace(/[^\d٠-٩]/g, '');
+  const within = (short, long) => { let k = 0; for (const c of long) if (c === short[k]) k++; return k === short.length; };
+
+  // The numbers of a line. The number reader is good at ٠ and at the decimal
+  // comma, the text readers at not skipping a digit, so they check each other.
+  const TWIN = { 0: '٥', 1: '١', 7: '٦', 9: '٩' }; // what a digit looks like on an Arabic label
+  function numbersOf(latin, said, tall, script) {
+    // A digit "seen" where the Arabic reader reads the middle of a word is a letter.
+    const letterAt = (n) => [...said.text].some((c, k) => /[\u0628-\u0646\u064a]/.test(c) && Math.abs(said.at[k] - (n.start + n.end) / 2) < tall * 0.15);
+    const seen = said.numbers.filter((n) => n.text.length > 1 || n.score > 0.95 || !letterAt(n))
+      .map((n) => (script === 'eastern' && !n.eastern ? { ...n, eastern: true, odd: true, text: n.text.replace(/\d/g, (d) => TWIN[d] || String.fromCharCode(0x660 + Number(d))) } : n));
+    const runs = [...said.text.matchAll(/[٠-٩](?:[٠-٩.,٫،]*[٠-٩])?/g)]
+      .map((m) => ({ text: m[0].replace(/[,٫،]/g, '.'), start: said.at[m.index], end: said.at[m.index + m[0].length - 1] }));
+    const printed = (latin.text.match(/\d+(?:[.,]\d+)?/g) || []).map((t) => t.replace(',', '.'));
+    const near = (run, n) => run.start < n.end + tall * 0.3 && run.end > n.start - tall * 0.3;
+    const numbers = [];
+    for (const n of seen) {
+      const last = numbers[numbers.length - 1];
+      // Two halves of one number.
+      if (last && last.eastern && n.eastern && runs.some((run) => near(run, last) && near(run, n) && bare(run.text).length <= bare(last.text + n.text).length + 1)) {
+        numbers[numbers.length - 1] = { ...last, text: last.text + n.text, end: n.end, percent: last.percent || n.percent, score: Math.min(last.score, n.score) };
+      } else numbers.push(n);
     }
-    return count > 0 && sum / count > -0.1;
+    const checked = numbers.map((n) => {
+      const others = n.eastern ? runs.filter((run) => near(run, n)).map((run) => run.text) : printed;
+      if (others.some((t) => bare(t) === bare(n.text))) return { ...n, doubt: others.every((t) => t !== n.text) && n.score < SURE };
+      const more = others.find((t) => bare(t).length > bare(n.text).length && bare(t).length <= bare(n.text).length + 2 && within(bare(n.text), bare(t)));
+      if (more) {
+        const [whole, part] = n.text.split('.');
+        // The comma itself read as ٠.
+        if (part && bare(more) === whole + '٠' + part) return { ...n, doubt: false };
+        const text = more.includes('.') || !part ? more : bare(more).slice(0, -part.length) + '.' + part;
+        return { ...n, text, doubt: true };
+      }
+      return { ...n, doubt: others.length > 0 && n.eastern || n.odd || n.score < SURE };
+    });
+    for (const run of runs) {
+      if (seen.some((n) => near(run, n))) continue;
+      if (script !== 'western') checked.push({ ...run, eastern: true, percent: false, doubt: true });
+      else if (/^[٥١]+$/.test(run.text)) checked.push({ ...run, text: run.text.replace(/٥/g, '0').replace(/١/g, '1'), eastern: false, percent: false, doubt: true });
+    }
+    return checked;
   }
 
-  // One text for each line of an Arabic label, from both readers: the Arabic one
-  // knows the words and the digits ٠-٩, the Latin one the digits 0-9.
+  // One text for each line of an Arabic label: the words are from the Arabic
+  // reader and the numbers are put in their places.
   function arabicTexts(lines) {
-    const western = usesWesternDigits(lines);
+    // Nearly every label keeps to one set of digits, 0-9 or ٠-٩.
+    let east = 0, all = 0;
+    for (const { texts: [, said] } of lines) for (const n of said.numbers) { all += n.score * n.text.length; if (n.eastern) east += n.score * n.text.length; }
+    const script = all < 3 ? null : east > all * 0.75 ? 'eastern' : east < all * 0.25 ? 'western' : null;
     return lines.map(({ box, texts: [latin, said] }) => {
-      let text = said.text, doubt = false;
-      for (const { from, to, reads } of [...said.numbers].reverse()) {
-        const inline = text.slice(from, to).replace(/ /g, '').replace(/[٫،.,]٠[٫،.,]/g, '٫').replace(/^٠٠(?=[١-٩])/, '٠٫');
-        let number = inline;
-        if (western) {
-          const m = /\.\./.test(reads[0].text) ? null : reads[0].text.match(/^\D{0,2}(\d+(?:\.\d+)?)\D*$/);
-          // Some packs mix the two: ٠-٩ at the top, 0-9 in the table.
-          number = m ? m[1] : (inline.match(/^[٠-٩]{2,}$/) || [''])[0];
-          // The bracket of "(45 g)", read as a one.
-          const bracket = reads[1].text.match(/(\d+)\s*\)/);
-          if (bracket && number === bracket[1] + '1') number = bracket[1];
-          if (!m || reads[0].score < 0.75) doubt = true;
-        } else {
-          const own = (reads[1].text.match(/[٠-٩]+(?:[.,،٫][٠-٩]+)?/) || [''])[0], bare = (t) => t.replace(/[^٠-٩]/g, '');
-          if (!inline) { number = own; doubt = true; } else if (own && bare(own) === bare(inline)) { if (own.length > inline.length) number = own; }
-          // The comma was read as ٠ the first time.
-          else if (/[٫،.,]/.test(own) && [...bare(inline)].some((d, k, all) => d === '٠' && all.filter((_, j) => j !== k).join('') === bare(own))) number = own;
-          else if (own) doubt = true;
-          // Misread digits, as in "I,V" for ١,٧, still show where the comma is.
-          const comma = /[٫،.,]|٠$/.test(number) ? null : reads.map((r) => r.text.trim().match(/^[\w٠-٩]{1,2}[,.،٫][\w٠-٩]$/)).find(Boolean);
-          if (comma && number.length === comma[0].length - 1) number = number.slice(0, -1) + '٫' + number.slice(-1);
-          else if (comma && comma[0].length === 3 && /^.٠.$/.test(number)) number = number[0] + '٫' + number[2];
-        }
-        text = text.slice(0, from) + ' ' + number + ' ' + text.slice(to);
-      }
-      const arabic = spell(readingOrder(text)).replace(/صفر/g, '0').replace(/م\s*[١ال]?\s*غرام/g, 'ملغرام');
-      if (/^\s*[V٠-٩]+\s*$/.test(arabic) && !western) text = arabic.replace(/V/g, '٧');
-      else if (!/[\u0621-\u064a٠-٩]/.test(arabic)) text = latin.text || arabic;
-      else if (latin.score > 0.85 && /\d\s?(?:g|mg|ml)\W*$/i.test(latin.text) && !ARABIC.some((word) => arabic.includes(word))) text = latin.text;
-      else text = arabic;
+      const tall = Math.hypot(box[3][0] - box[0][0], box[3][1] - box[0][1]) / Math.max(1, Math.hypot(box[1][0] - box[0][0], box[1][1] - box[0][1]));
+      const numbers = numbersOf(latin, said, tall, script);
+      const parts = numbers.map((n) => ({ at: (n.start + n.end) / 2, text: ` ${n.percent ? '%' : ''}${n.text} ` }));
+      [...said.text].forEach((letter, k) => {
+        const at = said.at[k];
+        if (/[\d٠-٩.,،٫٬]/.test(letter) || numbers.some((n) => at > n.start - tall * 0.12 && at < n.end + tall * 0.12)) return;
+        parts.push({ at, text: letter });
+      });
+      const arabic = spell(readingOrder(parts.sort((a, b) => a.at - b.at).map((p) => p.text).join(''))).replace(/صفر/g, '0').replace(/م\s*[١ال]?\s*غرام/g, 'ملغرام');
+      const eastern = numbers.some((n) => n.eastern);
+      let text = arabic;
+      if (!/[\u0621-\u064a]/.test(arabic) && !eastern && (!numbers.length || latin.score > 0.8)) text = latin.text || arabic;
+      else if (!eastern && latin.score > 0.85 && /\d\s?(?:g|mg|ml)\W*$/i.test(latin.text) && !ARABIC.some((word) => arabic.includes(word))) text = latin.text;
+      const doubt = text === arabic && numbers.some((n) => !n.percent && n.doubt);
       // "Calories from fat" is sometimes printed on the line of the calories.
-      return { box, doubt, eastern: !western && /[٠-٩]/.test(text), texts: [text.replace(/\s*(?:ال)?سعرات[^\d٠-٩]*من\s+ال?دهون.*$/, '')] };
+      return { box, doubt, eastern, texts: [text.replace(/\s*(?:ال)?سعرات[^\d٠-٩]*من\s+ال?دهون.*$/, '')] };
     });
   }
 
@@ -141,7 +163,7 @@
 
   // The whole text is one number, with no unit.
   function plain(text) {
-    const m = text.match(/^\W*(\d+(?:\.\d+)?)\W*$/);
+    const m = text.match(/^[^\w\u0621-\u064a]*(\d+(?:\.\d+)?)[^\w\u0621-\u064a]*$/);
     return m && !/%/.test(text) ? m[1] : null;
   }
 
@@ -194,17 +216,22 @@
     const latin = parseOne(two ? lines.map(({ box, texts }) => ({ box, texts: [texts[0]] })) : lines);
     if (!two) return latin;
     const arabic = parseOne(arabicTexts(lines), true);
-    const count = (r) => Object.keys(r.values).length;
-    const [lead, other] = count(arabic) > count(latin) ? [arabic, latin] : [latin, arabic];
+    const worth = (r) => Object.keys(r.values).length - r.check.length / 2;
+    const [lead, other] = worth(arabic) > worth(latin) ? [arabic, latin] : [latin, arabic];
     const values = { ...other.values, ...lead.values }, check = new Set(lead.check);
-    for (const name in values) if (!(name in lead.values)) check.add(name);
-    return { values, check: [...check] };
+    for (const name in values) {
+      if (!(name in lead.values)) { check.add(name); continue; }
+      if (!check.has(name) || !(name in other.values) || other.check.includes(name)) continue;
+      // One reader was sure of a number that the other was not.
+      if (values[name] === other.values[name]) check.delete(name); else values[name] = other.values[name]; // still marked
+    }
+    return { values, check: [...check], missing: lead === arabic ? arabic.missing : [] };
   }
 
   function parseOne(lines, arabic) {
     const items = lines.map(measure).filter((i) => i.texts.some((t) => t.trim()));
     const drop = bend(items);
-    const found = {}, check = new Set();
+    const found = {}, check = new Set(), missing = [];
     for (const item of items) {
       item.row = null;
       item.text = item.texts[0];
@@ -216,6 +243,7 @@
     const everything = items.map((i) => i.text).join(' ');
     const put = (name, value, sure = true) => {
       if (found[name] !== undefined || !Number.isFinite(value)) return;
+      if (arabic && name === 'calories' && value > 0 && value < 1) return; // "٠٧", the rest of ١٠٧
       found[name] = value;
       if (!sure) check.add(name);
     };
@@ -256,16 +284,27 @@
       }
     }
 
+    // The part of a row beside its name, up to the edge of the label.
+    function strip(row, side) {
+      const edge = side > 0 ? Math.max(...items.map((i) => i.right)) : Math.min(...items.map((i) => i.left));
+      const near = side > 0 ? row.right : row.left, corner = (x, up) => [x, row.y + drop(row, { x }) + up * row.h / 2];
+      const [from, to] = [Math.min(near, edge), Math.max(near, edge)];
+      return [corner(from, -1), corner(to, -1), corner(to, 1), corner(from, 1)];
+    }
+
     function readTable() {
       const rows = items.filter((i) => i.row);
       // Labels that print the unit beside the name, "Total fat (g)", have bare numbers.
       const unitBeside = (item) => {
         const own = item.text.match(/\(\s*(m?g)m?\s*\)/i);
         if (own) return own[1].toLowerCase();
+        // "(جم)", where the bracket can be read as a letter.
+        const short = arabic && item.text.match(/(?:^|[\s(])[رإاأ]?(mg|[غعج]رام|[غعج][مجل]?)\s*\)?\s*$/);
+        if (short) return short[1] === 'mg' ? 'mg' : 'g';
         const near = besides(item, 0.9).find((i) => /^\W*\(\s*m?gm?\s*\)\W*$/i.test(i.text));
         return near ? near.text.match(/m?g/i)[0].toLowerCase() : null;
       };
-      const bareTable = rows.filter(unitBeside).length >= 3;
+      const bareTable = arabic || rows.filter(unitBeside).length >= 3;
 
       const cells = [];
       for (const item of items) {
@@ -274,7 +313,7 @@
         const [first] = amounts(text);
         const number = plain(text);
         if (first && /^\W{0,3}\d/.test(text)) cells.push({ ...item, ...first, sure: !item.doubt });
-        else if (first && text.length < 14) cells.push({ ...item, ...first, sure: !item.doubt });
+        else if (first && (text.length < 14 || /^\s*حوال/.test(text))) cells.push({ ...item, ...first, sure: !item.doubt });
         else if (number !== null) cells.push({ ...item, bare: number });
         else if (/^\W*\d+(\.\d+)?\s*%/.test(text)) cells.push({ ...item, percent: true });
       }
@@ -298,6 +337,8 @@
         if (column) { column.cells.push(cell); column.x += (cell.x - column.x) / column.cells.length; } else columns.push({ x: cell.x, cells: [cell] });
       }
       for (const column of columns) {
+        // The percent sign is lost here and there, but not in a whole column.
+        if (column.cells.filter((c) => c.percent).length > column.cells.length * 0.4) for (const c of column.cells) if (!c.unit) c.percent = true;
         const shift = shiftOf(column.cells);
         for (const cell of column.cells) {
           let near = null;
@@ -317,7 +358,7 @@
       }
       const right = rows.filter((row) => cells.some((c) => !c.percent && c.near && c.near.row === row && c.x > row.x)).length;
       const left = rows.filter((row) => cells.some((c) => !c.percent && c.near && c.near.row === row && c.x < row.x)).length;
-      const side = right >= left ? 1 : -1;
+      const side = right > left || (right === left && !arabic) ? 1 : -1;
 
       // Where two columns of numbers are printed, take the one for 100 g.
       const per100 = items.find((i) => /(per|\/|لكل)\s*100\s*(g|ml)/i.test(i.text) && !i.row && i.text.length < 16);
@@ -335,6 +376,14 @@
         const bare = arabic && row.text.match(/(?<![\d.])(\d+(?:\.\d+)?)\s*$/);
         if (bare) { store(row.row, { value: Number(bare[1]), unit: row.row === 'sodium' ? 'mg' : 'g', sure: false }); continue; }
         const mine = cells.filter((c) => c.near && c.near.row === row && !c.percent && (c.x - row.x) * side > 0);
+        if (arabic) {
+          if (!mine.length) { missing.push(strip(row, side)); continue; }
+          const from = per100 ? per100.x : row.x;
+          mine.sort((a, b) => Math.abs(a.x - from) - Math.abs(b.x - from));
+          const [cell] = mine, unit = cell.unit || unitBeside(row) || (row.row === 'sodium' ? 'mg' : 'g');
+          store(row.row, { value: cell.unit ? cell.value : Number(cell.bare), unit, sure: cell.sure !== false && !cell.doubt });
+          continue;
+        }
         const withUnit = mine.filter((c) => c.unit).sort((a, b) => a.near.distance - b.near.distance);
         if (withUnit.length) { store(row.row, withUnit[0]); continue; }
         const numbers = mine.filter((c) => c.bare);
@@ -386,6 +435,15 @@
         return { value: Number(m[1]), sure: m[2] !== '9' };
       };
       const beside = (item) => {
+        if (arabic) {
+          for (const near of besides(item, 0.95)) {
+            if (/%/.test(near.text)) continue;
+            const hit = value(near.text), number = plain(near.text);
+            if (hit) return hit;
+            if (number && Number(number) >= 10) return { value: Number(number), sure: false };
+          }
+          return null;
+        }
         for (const near of besides(item, 0.95)) for (const t of near.texts) {
           const hit = !/%/.test(t) && value(t);
           if (hit) return hit;
@@ -400,8 +458,10 @@
       const at = (pattern) => items.flatMap((i) => i.texts.filter((t) => pattern.test(t)).map((t) => ({ item: i, text: t })));
       const tries = [
         // "Amount per 100 g" wins over the serving size printed above it.
-        () => { const m = running ? null : everything.match(/(?:per|for|لكل)\s*(100)\s*(g|ml)/i); return m ? { value: 100, sure: true } : null; },
-        () => { const hit = at(/amount\s*per\W*$/i)[0]; return hit ? beside(hit.item) : null; },
+        () => { const m = running ? null : everything.match(/(?:per|for|(?<![\u0621-\u064a])(?:[لنب]?كل|في))\s*(100)\s*(g|ml)/i); return m ? { value: 100, sure: true } : null; },
+        // "لكل ١٠٠ مل" with its zeros, small dots, lost.
+        () => (arabic && /(?<![\u0621-\u064a])[لنب]كل\s*(?:1|0|0?0?\.?00?)\s*(?:g|ml)/.test(everything) ? { value: 100, sure: false } : null),
+        () => { const hit = at(/amount\s*per\W*$|(?<![\u0621-\u064a])[لنب]كل[^\w\u0621-\u064a]*$/i)[0]; return hit ? beside(hit.item) : null; },
         () => { for (const { text } of at(serving)) { const hit = value(text.replace(new RegExp('^.*?' + serving.source, 'i'), '')); if (hit) return hit; } return null; },
         () => { for (const { item } of at(serving)) { const hit = beside(item); if (hit) return hit; } return null; },
         () => { for (const { text } of at(/(\b(?:value|per|for|serving)\b|لكل|القيمة)[^\d]{0,12}\d+\s*(g|ml)/i)) { const hit = value(text); if (hit) return hit; } return null; },
@@ -416,11 +476,16 @@
           const fits = calories <= less * 9.2 && fat + carbs + protein <= less * 1.08;
           return put('amount', fits ? less : hit.value - 1, false);
         }
+        if (hit && arabic && hit.value === 1) return put('amount', 100, false);
         if (hit && hit.value > 0) return put('amount', hit.value, hit.sure);
       }
     }
 
-    if (arabic) placePoints();
+    if (arabic) {
+      placePoints();
+      // More than 100 g of anything in a portion is a misreading.
+      for (const name of ['fat', 'saturated', 'sugars', 'fiber', 'protein']) if (found[name] > 100) delete found[name];
+    }
 
     // A decimal comma that was missed makes a number ten times too large. The
     // calories, or the row above, show which.
@@ -473,13 +538,13 @@
     for (const name of ['amount', 'calories', 'fat', 'saturated', 'sodium', 'sugars', 'fiber', 'protein']) {
       if (found[name] !== undefined) values[name] = found[name];
     }
-    return { values, check: [...check].filter((name) => name in values) };
+    return { values, check: [...check].filter((name) => name in values), missing };
   }
 
   // Where the label is in the photo, and how it is turned: { x, y, w, h, angle }.
   // Null when no rows were recognised, or the label already fills the photo.
   function locate(lines) {
-    const items = lines.map(({ box, texts }) => measure({ box, texts: texts.map((t) => (t.numbers ? spell(readingOrder(t.text)) : t)) }));
+    const items = lines.map(({ box, texts }) => measure({ box, texts: texts.map((t) => (t.at ? spell(readingOrder(t.text)) : t)) }));
     const rows = items.filter((i) => i.texts.some((t) => rowOf(t) || /nutrition|calories|serving|التغذوية|الغذائية|السعرات|الحصة/i.test(t)));
     if (rows.length < 3) return null;
     const slopes = rows.filter((i) => i.w > 2 * i.h).map((i) => i.slope).sort((a, b) => a - b);
