@@ -1196,6 +1196,10 @@
       if (!el.dataset.ariaEn) el.dataset.ariaEn = el.getAttribute('aria-label');
       el.setAttribute('aria-label', lang() === 'ar' ? el.dataset.ariaAr : el.dataset.ariaEn);
     });
+    document.querySelectorAll('[data-alt-ar]').forEach((el) => {
+      if (!el.dataset.altEn) el.dataset.altEn = el.alt;
+      el.alt = lang() === 'ar' ? el.dataset.altAr : el.dataset.altEn;
+    });
     dirSel.options[0].textContent = t('ltr');
     dirSel.options[1].textContent = t('rtl');
     refreshAll();
