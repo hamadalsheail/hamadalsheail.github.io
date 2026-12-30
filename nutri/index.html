@@ -55,6 +55,7 @@ sitemap: false
     <p><span data-lang="en">Point the camera at the barcode. This tool then searches for the product in Open Food Facts, an open food database, and shows the score recorded there. If there is none, enter the numbers on the label and the tool calculates it.</span><span data-lang="ar">وجّه الكاميرا إلى الباركود، ثم تقوم هذه الأداة بالبحث في قاعدة البيانات المفتوحة <bdi lang="en">Open Food Facts</bdi> عن المنتج، وتعرض التقييم المسجّل فيها. وإن لم تجده، فأدخل أرقام الملصق لتحسبه الأداة.</span></p>
     <p class="nu-note"><span data-lang="en">It does not identify analogue products, which imitate an original food using different ingredients.</span><span data-lang="ar">لا يكشف المنتجات الشبيهة، وهي التي تحاكي المنتج الأصلي بمكوّنات مختلفة.</span></p>
     <button type="button" class="nu-btn" id="nu-open"><span data-lang="en">Open camera</span><span data-lang="ar">شغّل الكاميرا</span></button>
+    <button type="button" class="nu-btn nu-plain nu-open-meal"><span data-lang="en">Rate a meal</span><span data-lang="ar">قيّم وجبة</span></button>
   </section>
 
   <section class="nu-panel" id="nu-scan" hidden>
@@ -78,6 +79,18 @@ sitemap: false
     <div class="nu-actions">
       <button type="button" class="nu-btn" id="nu-retry" hidden><span data-lang="en">Try again</span><span data-lang="ar">أعد المحاولة</span></button>
       <button type="button" class="nu-btn" id="nu-next"><span data-lang="en">Scan next</span><span data-lang="ar">امسح التالي</span></button>
+      <button type="button" class="nu-btn nu-plain nu-open-meal" id="nu-result-meal" hidden></button>
+    </div>
+  </section>
+
+  <!-- Products eaten together, with one score for all of them. -->
+  <section class="nu-panel" id="nu-meal" hidden>
+    <div id="nu-meal-out" tabindex="-1"></div>
+    <div class="nu-actions">
+      <button type="button" class="nu-btn" id="nu-meal-scan"></button>
+      <button type="button" class="nu-btn nu-plain" id="nu-meal-clear"><span data-lang="en">Start a new meal</span><span data-lang="ar">ابدأ وجبة جديدة</span></button>
+      <button type="button" class="nu-btn nu-plain" id="nu-meal-undo"><span data-lang="en">Undo clear</span><span data-lang="ar">استعد الوجبة</span></button>
+      <button type="button" class="nu-btn nu-plain" id="nu-meal-back"><span data-lang="en">Back</span><span data-lang="ar">رجوع</span></button>
     </div>
   </section>
 
@@ -137,6 +150,7 @@ sitemap: false
 <script src="/theme.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/barcode-detector@3.2.6/dist/iife/ponyfill.js" integrity="sha384-SC+eeXw6D/wcY+7WXZ/FOrAewXC8KjstorLGl/wE/i/pnh5n3WzfaIuDyOHylAof" crossorigin="anonymous" defer></script>
 <script src="/nutri/grade.js?v={{ site.time | date: '%s' }}" defer></script>
+<script src="/nutri/meal.js?v={{ site.time | date: '%s' }}" defer></script>
 <script src="/nutri/nutri.js?v={{ site.time | date: '%s' }}" defer></script>
 </body>
 </html>

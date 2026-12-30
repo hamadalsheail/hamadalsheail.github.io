@@ -51,6 +51,8 @@
 #nu-retry:not([hidden]) + #nu-next:hover, .nu-plain:hover { background: var(--hover-deep); }
 .nu-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
 
+#nu-start .nu-btn { margin: 0 0 0.75rem; margin-inline-end: 0.5rem; }
+
 /* A to E, drawn as falling bars. */
 .nu-levels {
   direction: ltr;
@@ -190,7 +192,7 @@ html[lang="en"] .nu-scale .is-on { padding-top: 0.5rem; } /* Newsreader capitals
 .nu-field { display: grid; grid-template-columns: 1fr 6rem 3.2rem; align-items: center; gap: 0.6rem; padding: 0.45rem 0; }
 .nu-field + .nu-field { border-top: 1px solid var(--rule); }
 .nu-field small, .nu-unit { color: var(--ink-soft); font-size: calc(0.85rem * var(--sm)); }
-.nu-field input[type="text"] {
+.nu-field input[type="text"], .nu-item-amount input {
   width: 100%;
   min-height: 2.75rem;
   padding: 0.3rem 0.6rem;
@@ -201,7 +203,7 @@ html[lang="en"] .nu-scale .is-on { padding-top: 0.5rem; } /* Newsreader capitals
   font: inherit; /* 16px or more, or iPhones zoom in on focus */
   text-align: center;
 }
-.nu-field input[type="text"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.nu-field input[type="text"]:focus-visible, .nu-item-amount input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .nu-field input[aria-invalid] { border: 2px solid var(--accent-text); }
 .nu-either { display: grid; }
 .nu-either label { display: flex; align-items: center; gap: 0.5rem; min-height: 2rem; cursor: pointer; }
@@ -210,6 +212,31 @@ html[lang="en"] .nu-scale .is-on { padding-top: 0.5rem; } /* Newsreader capitals
 .nu-check input { flex: none; width: 1.3rem; height: 1.3rem; }
 .nu-form-error { font-weight: 600; }
 .nu .nu-form-error p { margin: 0 0 0.75rem; }
+
+.nu-adder { margin: 1.5rem 0 0; padding: 0.6rem 1rem 1rem; border: 1px solid var(--rule); border-radius: 8px; }
+.nu-adder .nu-enter { margin: 0; }
+
+/* ---------- Meal ---------- */
+
+#nu-meal-out { outline: none; margin-bottom: 1.5rem; }
+.nu-meal-title { margin: 0 0 0.75rem; color: var(--accent-text); font-size: 1.6rem; line-height: 1.3; }
+* + .nu-meal-title { margin-top: 1.75rem; }
+.nu-items + .nu-facts { margin-top: 1.75rem; }
+.nu-drinks { margin: 1.75rem 0 0; padding-top: 1.25rem; border-top: 1px solid var(--rule); }
+.nu-drinks .nu-scale span { width: 2rem; height: 2rem; font-size: 1rem; }
+.nu-drinks .nu-scale .is-on { width: 3.4rem; height: 3.4rem; font-size: 2.1rem; }
+.nu p.nu-warn { margin: 0 0 1.5rem; }
+.nu-items { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
+.nu-item { display: grid; grid-template-columns: 2.2rem 1fr auto 2.75rem; align-items: center; gap: 0.6rem; padding: 0.5rem 0; border-bottom: 1px solid var(--rule); }
+.nu-badge { display: grid; place-items: center; width: 2.2rem; height: 2.2rem; border-radius: 8px; background: var(--g); color: var(--g-ink); line-height: 1; }
+.nu-item-name { min-width: 0; overflow-wrap: anywhere; line-height: 1.3; }
+.nu-item-doubt { display: block; color: var(--accent-text); font-size: calc(0.85rem * var(--sm)); }
+.nu-item-amount { position: relative; display: flex; align-items: center; gap: 0.4rem; }
+.nu-item-amount input { width: 4.2rem; }
+.nu-item-remove { width: 2.75rem; height: 2.75rem; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--ink-soft); font: inherit; font-size: 1.5rem; line-height: 1; cursor: pointer; }
+.nu-item-remove:hover { background: var(--hover-deep); color: var(--ink); }
+.nu-item-remove:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.nu-drinks + .nu-basis-note { margin-top: 1.25rem; }
 
 /* ---------- Nutrition facts ----------
    Boxed like the panel printed on packages: heavy rules, bold names. */
