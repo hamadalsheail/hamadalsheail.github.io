@@ -52,7 +52,7 @@ sitemap: false
       <li class="nu-g-e"><b lang="en">E</b><span data-lang="en">Lowest</span><span data-lang="ar">الأدنى</span></li>
     </ol>
     <p class="nu-formula"><span data-lang="en">The score uses the same formula as Nutri-Score.</span><span data-lang="ar">يعتمد الماسح في معرفة التقييم التغذوي، نفس معادلة <bdi lang="en">Nutri-Score</bdi>.</span></p>
-    <p><span data-lang="en">Point the camera at the barcode. This tool then searches for the product in Open Food Facts, an open food database, and shows the score recorded there. If there is none, enter the numbers on the label and the tool calculates it.</span><span data-lang="ar">وجّه الكاميرا إلى الباركود، ثم تقوم هذه الأداة بالبحث في قاعدة البيانات المفتوحة <bdi lang="en">Open Food Facts</bdi> عن المنتج، وتعرض التقييم المسجّل فيها. وإن لم تجده، فأدخل أرقام الملصق لتحسبه الأداة.</span></p>
+    <p><span data-lang="en">Point the camera at the barcode. This tool then searches for the product in Open Food Facts, an open food database, and shows the score recorded there. You can also scan the nutrition facts on the package with the same camera, and the tool calculates the score from them.</span><span data-lang="ar">وجّه الكاميرا إلى الباركود، ثم تقوم هذه الأداة بالبحث في قاعدة البيانات المفتوحة <bdi lang="en">Open Food Facts</bdi> عن المنتج، وتعرض التقييم المسجّل فيها. ويمكنك أيضًا مسح قائمة الحقائق التغذوية على العبوة بالكاميرا نفسها، لتحسب الأداة التقييم منها.</span></p>
     <p class="nu-note"><span data-lang="en">It does not identify analogue products, which imitate an original food using different ingredients.</span><span data-lang="ar">لا يكشف المنتجات الشبيهة، وهي التي تحاكي المنتج الأصلي بمكوّنات مختلفة.</span></p>
     <button type="button" class="nu-btn" id="nu-open"><span data-lang="en">Open camera</span><span data-lang="ar">شغّل الكاميرا</span></button>
     <button type="button" class="nu-btn nu-plain nu-open-meal"><span data-lang="en">Rate a meal</span><span data-lang="ar">قيّم وجبة</span></button>
@@ -62,6 +62,7 @@ sitemap: false
     <div class="nu-view">
       <video id="nu-video" playsinline muted></video>
       <span class="nu-frame" aria-hidden="true"></span>
+      <button type="button" class="nu-shutter" id="nu-shutter" disabled><span class="nu-sr"><span data-lang="en">Photograph the nutrition facts</span><span data-lang="ar">صوّر قائمة الحقائق التغذوية</span></span></button>
       <button type="button" class="nu-cam-btn nu-flash" id="nu-flash" aria-pressed="false" hidden>
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M13 2L5 14h6l-1 8 8-12h-6z" fill="currentColor"/></svg>
         <span class="nu-sr"><span data-lang="en">Flash</span><span data-lang="ar">الفلاش</span></span>
@@ -71,7 +72,13 @@ sitemap: false
         <span class="nu-sr"><span data-lang="en">Close camera</span><span data-lang="ar">أغلق الكاميرا</span></span>
       </button>
     </div>
-    <p class="nu-hint" role="status"><span data-lang="en">Hold the barcode inside the frame.</span><span data-lang="ar">ضع الباركود داخل الإطار.</span></p>
+    <div class="nu-hint" role="status">
+      <ul id="nu-hint-any">
+        <li><span data-lang="en"><strong>Barcode:</strong> hold it inside the frame. It is read by itself.</span><span data-lang="ar"><strong>الباركود:</strong> ضعه داخل الإطار، ويُقرأ تلقائيًا.</span></li>
+        <li><span data-lang="en"><strong>Nutrition facts:</strong> fill the frame with the list, then press the round button.</span><span data-lang="ar"><strong>قائمة الحقائق التغذوية:</strong> املأ بها الإطار، ثم اضغط الزر الدائري.</span></li>
+      </ul>
+      <p id="nu-hint-label" hidden><span data-lang="en">Fill the frame with the nutrition facts, then press the round button.</span><span data-lang="ar">املأ الإطار بقائمة الحقائق التغذوية، ثم اضغط الزر الدائري.</span></p>
+    </div>
   </section>
 
   <section class="nu-panel" id="nu-result" hidden>
@@ -105,6 +112,14 @@ sitemap: false
 
   <!-- Shown when the database has no score: the numbers are typed in from the label. -->
   <section class="nu-panel" id="nu-label" tabindex="-1" hidden>
+    <input type="file" id="nu-photo-file" accept="image/*" hidden>
+    <div class="nu-photo">
+      <button type="button" class="nu-btn" id="nu-photo-take"><span data-lang="en">Scan nutrition facts</span><span data-lang="ar">امسح قائمة الحقائق التغذوية</span></button>
+      <p class="nu-basis-note" id="nu-photo-tip"><span data-lang="en">Your phone reads the list, and the photo is not sent anywhere. The first use downloads a reader of about 28 MB.</span><span data-lang="ar">يقرأ جوالك القائمة، ولا تُرسل الصورة إلى أي جهة. ويُنزَّل عند أول استخدام قارئ حجمه نحو 28 م.ب.</span> <button type="button" class="nu-link" id="nu-photo-pick"><span data-lang="en">Use a photo you already have</span><span data-lang="ar">استخدم صورة محفوظة</span></button></p>
+      <div id="nu-photo-state" role="status"></div>
+      <progress id="nu-photo-bar" max="1" value="0" hidden></progress>
+      <img id="nu-photo-view" alt="" hidden>
+    </div>
     <form id="nu-form" class="nu-form" novalidate>
       <fieldset>
         <legend><span data-lang="en">Kind of product</span><span data-lang="ar">نوع المنتج</span></legend>

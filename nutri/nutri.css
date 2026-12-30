@@ -98,7 +98,8 @@
 
 .nu-view {
   position: relative;
-  aspect-ratio: 4 / 3;
+  aspect-ratio: 3 / 4;
+  max-height: 68vh;
   overflow: hidden;
   border-radius: 8px;
   background: #161413;
@@ -107,10 +108,32 @@
 .nu-view video { display: block; width: 100%; height: 100%; object-fit: cover; }
 .nu-frame {
   position: absolute;
-  inset: 26% 10%;
+  inset: 6% 6% 6.5rem;
   border: 2px solid var(--accent);
   border-radius: 8px;
 }
+
+/* The round button that photographs the nutrition facts. */
+.nu-shutter {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 1rem;
+  width: 4.5rem;
+  height: 4.5rem;
+  margin: 0 auto;
+  padding: 0;
+  border: 4px solid #161413;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 3px #fff;
+  cursor: pointer;
+}
+.nu-shutter:active { background: var(--accent); }
+.nu-shutter:disabled { opacity: 0.4; }
+.nu-shutter:focus-visible { outline: 3px solid var(--accent); outline-offset: 5px; }
+.nu .nu-hint ul { margin: 0; padding-inline-start: 1.2rem; }
+.nu .nu-hint p { margin: 0; }
+.nu-link { padding: 0.35rem 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
 
 .nu-cam-btn {
   position: absolute;
@@ -171,6 +194,16 @@ html[lang="en"] .nu-scale .is-on { padding-top: 0.5rem; } /* Newsreader capitals
 /* ---------- Label numbers ---------- */
 
 #nu-label { outline: none; }
+.nu-photo { margin-bottom: 1.75rem; }
+.nu .nu-photo .nu-basis-note { margin: 0.75rem 0 0; }
+.nu-photo [role="status"]:not(:empty) { margin-top: 1rem; }
+.nu .nu-photo [role="status"] p { margin: 0; }
+.nu-photo progress { display: block; width: 100%; height: 0.6rem; margin-top: 0.6rem; accent-color: var(--accent); }
+/* The photo stays in sight while its numbers are compared with the boxes below. */
+#nu-photo-view { display: block; max-width: 100%; max-height: 60vh; margin: 1rem auto 0; border-radius: 8px; }
+.nu-field.nu-doubt { box-shadow: inset 3px 0 0 var(--accent); padding-inline-start: 0.7rem; }
+:root[dir="rtl"] .nu-field.nu-doubt { box-shadow: inset -3px 0 0 var(--accent); }
+.nu-field.nu-doubt input[type="text"] { border: 2px solid var(--accent); }
 .nu-form fieldset { margin: 0 0 1.5rem; padding: 0; border: 0; min-width: 0; }
 .nu-form legend { padding: 0; margin-bottom: 0.6rem; font-weight: 600; }
 .nu-choices { display: flex; flex-wrap: wrap; gap: 0.5rem; }
