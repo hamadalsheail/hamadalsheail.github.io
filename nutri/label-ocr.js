@@ -13,6 +13,7 @@
   const GROW = 1.5;         // the finder marks the core of a line, so grow it back
   const LINE_HEIGHT = 48;   // the reader's fixed input height
   const LINE_MAX = 1600;
+  const FAINT_POINT = 0.02;
 
   // An image is { data: RGBA bytes, width, height }, as canvas gives it.
 
@@ -136,21 +137,60 @@
         out[k] = bl / m - 1; out[k + plane] = g / m - 1; out[k + 2 * plane] = r / m - 1;
       }
     }
-    return { data: out, width };
+    return { data: out, width, used };
   }
 
   // Turns the reader's scores into text. `allowed` lists the class numbers this
   // reader may use; the rest of its alphabet can only be a misreading here.
-  function decode(scores, steps, classes, alphabet, allowed) {
-    let text = '', sum = 0, count = 0, last = 0;
+  function decode(scores, steps, classes, alphabet, allowed, arabic) {
+    let text = '', sum = 0, count = 0, last = 0, point = 0;
+    const at = [];
+    const digit = /[٠-٩]/, points = arabic ? allowed.filter((k) => /[.,،٫٬]/.test(alphabet[k])) : [];
     for (let t = 0; t < steps; t++) {
       const row = t * classes;
       let best = 0, high = scores[row];
       for (const k of allowed) if (scores[row + k] > high) { high = scores[row + k]; best = k; }
-      if (best && best !== last) { text += alphabet[best]; sum += high; count++; }
+      for (const k of points) point = Math.max(point, scores[row + k]);
+      if (best && best !== last) {
+        // The Arabic decimal comma is small and easily passed over; a faint
+        // trace of one between two digits is enough.
+        if (point > FAINT_POINT && digit.test(alphabet[best]) && digit.test(text.slice(-1))) { text += '٫'; at.push(t - 0.5); }
+        text += alphabet[best]; at.push(t); sum += high; count++;
+        point = 0;
+      }
       last = best;
     }
-    return { text, score: count ? sum / count : 0 };
+    return { text, score: count ? sum / count : 0, at };
+  }
+
+  // Where the numbers are in a line of Arabic, as parts of its width. Digits
+  // beside Arabic words are often misread, 0 as ٥ above all, so read() looks at
+  // each number again on its own. `at` holds the place of every letter. Where a
+  // unit is read with no number, the gap beside it is looked at.
+  function numberPlaces(text, at, height) {
+    const places = [], letters = [...text];
+    if ((text.match(/[\u0621-\u064a]/g) || []).length < 2) return places;
+    const edge = (i, j) => (j < 0 ? at[i] - height * 0.5 : j >= at.length ? at[i] + height * 0.5 : (at[i] + at[j]) / 2);
+    for (const run of text.matchAll(/(?:(?<![\u0621-\u064a])و ?[.,٫،] ?)?[\d٠-٩](?:(?:[\d٠-٩.,٫،]| (?=[٠-٩]))*[\d٠-٩])?(?:[.,٫،] ?و(?![\u0621-\u064a]))?/g)) {
+      const from = run.index, to = from + run[0].length;
+      places.push({ from, to, start: edge(from, from - 1), end: edge(to - 1, to) });
+    }
+    if (!places.length) {
+      let i = -1, j = 0, widest = height * 0.9;
+      const marks = letters.map((letter, k) => (letter === ' ' ? -1 : k)).filter((k) => k >= 0);
+      for (let k = 1; k < marks.length; k++) {
+        const gap = at[marks[k]] - at[marks[k - 1]];
+        if (gap > widest) { widest = gap; i = marks[k - 1]; j = marks[k]; }
+      }
+      if (i < 0) {
+        const unit = text.match(/^[^\u0621-\u064a]*(?:مارغلم|مارجلم|مغلم|مجلم|مارغ|مارج|مغ|مج|غم|لم|غ)(?![\u0621-\u064a]{2})/);
+        i = unit ? unit[0].length - 1 : -1;
+        j = marks.find((k) => k > i);
+      }
+      const start = i < 0 ? 0 : at[i] + height * 0.2, end = j !== undefined ? at[j] - height * 0.2 : start;
+      if (end - start > height * 0.3) places.push({ from: i + 1, to: j, start, end });
+    }
+    return places.slice(0, 3);
   }
 
   async function run(ort, session, data, dims) {
@@ -158,18 +198,38 @@
     return result[session.outputNames[0]];
   }
 
-  // readers: [{ session, alphabet, allowed }]. Gives each line's box and its text
-  // according to every reader.
+  async function readLine(ort, { session, alphabet, allowed, arabic }, input) {
+    const scores = await run(ort, session, input.data, [1, 3, LINE_HEIGHT, input.width]);
+    const line = decode(scores.data, scores.dims[1], scores.dims[2], alphabet, allowed, arabic);
+    line.at = line.at.map((t) => (t + 0.5) / scores.dims[1] * input.width / input.used);
+    return line;
+  }
+
+  // readers: [{ session, alphabet, allowed, arabic }]. Gives each line's box and
+  // its text according to every reader. The Arabic reader's letters are in the
+  // order they stand on the pack, left to right; `numbers` holds the second look.
   async function read(ort, finder, readers, image, onProgress) {
     const input = finderInput(image);
     const map = await run(ort, finder, input.data, [1, 3, input.height, input.width]);
     const boxes = lines(map.data, input.width, input.height, image);
     const result = [];
     for (const box of boxes) {
-      const line = lineInput(image, box), texts = [];
-      for (const { session, alphabet, allowed } of readers) {
-        const scores = await run(ort, session, line.data, [1, 3, LINE_HEIGHT, line.width]);
-        texts.push(decode(scores.data, scores.dims[1], scores.dims[2], alphabet, allowed));
+      const [a, b, , d] = box, line = lineInput(image, box), texts = [];
+      for (const reader of readers) {
+        const { text, score, at } = await readLine(ort, reader, line), said = { text, score };
+        if (reader.arabic) {
+          const height = Math.hypot(d[0] - a[0], d[1] - a[1]) / Math.max(1, Math.hypot(b[0] - a[0], b[1] - a[1]));
+          said.numbers = [];
+          for (const { from, to, start, end } of numberPlaces(text, at, height)) {
+            const along = (p) => { const q = Math.min(1, Math.max(0, p)); return [q * (b[0] - a[0]), q * (b[1] - a[1])]; };
+            const [s, e] = [along(start), along(end)];
+            const part = lineInput(image, [[a[0] + s[0], a[1] + s[1]], [a[0] + e[0], a[1] + e[1]], null, [d[0] + s[0], d[1] + s[1]]]);
+            const reads = [];
+            for (const again of readers) { const r = await readLine(ort, again, part); reads.push({ text: r.text, score: r.score }); }
+            said.numbers.push({ from, to, reads });
+          }
+        }
+        texts.push(said);
       }
       result.push({ box, texts });
       if (onProgress) onProgress(result.length / boxes.length);
@@ -188,5 +248,8 @@
     return list;
   }
 
-  root.LabelOcr = { read, alphabetOf, allow };
+  // What the Arabic reader may use, out of the marks and scripts it knows.
+  const ARABIC = /^[ -~،٪٫٬\u0621-\u063a\u0641-\u064a٠-٩]$/;
+
+  root.LabelOcr = { read, alphabetOf, allow, ARABIC };
 })(typeof self !== 'undefined' ? self : globalThis);

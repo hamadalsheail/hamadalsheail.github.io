@@ -25,6 +25,17 @@
     return { data: out, width, height };
   }
 
+  // Turns the photo by quarter turns, clockwise.
+  function turn(image, quarters) {
+    const { width: w, height: h } = image, flat = quarters % 2 === 0;
+    const from = new Uint32Array(image.data.buffer, image.data.byteOffset, w * h), out = new Uint32Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const at = quarters === 1 ? x * h + (h - 1 - y) : quarters === 2 ? (h - 1 - y) * w + (w - 1 - x) : (w - 1 - x) * h + y;
+      out[at] = from[y * w + x];
+    }
+    return { data: new Uint8ClampedArray(out.buffer), width: flat ? w : h, height: flat ? h : w };
+  }
+
   // A first look at the whole photo finds the label; a second, closer look at
   // that part reads it. Small print needs the second look.
   async function scan(ort, models, image, onProgress = () => {}) {
@@ -32,11 +43,19 @@
       (part) => onProgress(from + (to - from) * part));
     const sure = (result) => Object.keys(result.values).length - result.check.length / 2;
 
-    const first = await look(image, 0.05, 0.4);
+    let picture = image, first = await look(image, 0.05, 0.4), place = root.LabelParse.locate(first);
+    if (!place && first.length) {
+      // No label words: the photo may be sideways or upside down.
+      const side = ([a, b, , d]) => Math.hypot(d[0] - a[0], d[1] - a[1]) > 1.5 * Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const turns = first.filter((line) => side(line.box)).length > first.length / 2 ? [1, 3] : [2];
+      for (const quarters of turns) {
+        const turned = turn(image, quarters), lines = await look(turned, 0.4, 0.4), found = root.LabelParse.locate(lines);
+        if (found) { picture = turned; first = lines; place = found; break; }
+      }
+    }
     const whole = root.LabelParse.parse(first);
-    const place = root.LabelParse.locate(first);
     if (!place) return whole;
-    const closer = await look(cut(image, place), 0.4, 1);
+    const closer = await look(cut(picture, place), 0.4, 1);
     const near = root.LabelParse.parse(closer);
     return sure(near) >= sure(whole) ? merge(near, whole) : merge(whole, near);
   }
@@ -60,8 +79,8 @@
   root.ort.env.wasm.wasmPaths = RUNTIME;
   root.ort.env.wasm.numThreads = 1; // more need headers GitHub Pages cannot send
 
-  const STORE = 'nutri-reader-1'; // raise the number when a file in models/ changes
-  const FILES = { 'models/find.onnx': 1780590, 'models/latin.onnx': 12107336, 'models/latin.txt': 188 };
+  const STORE = 'nutri-reader-2'; // raise the number when a file in models/ changes
+  const FILES = { 'models/find.onnx': 1780590, 'models/latin.onnx': 12107336, 'models/latin.txt': 188, 'models/arabic.onnx': 7998947, 'models/arabic.txt': 2369 };
 
   // The files are kept on the device after the first use, so they download once.
   async function get(path, onBytes) {
@@ -85,10 +104,13 @@
   async function load(onProgress) {
     const total = Object.values(FILES).reduce((sum, size) => sum + size);
     let done = 0;
-    const [find, latin, letters] = await Promise.all(Object.keys(FILES).map((path) => get(path, (n) => onProgress((done += n) / total))));
-    const alphabet = root.LabelOcr.alphabetOf(new TextDecoder().decode(letters));
+    const [find, latin, latinList, arabic, arabicList] = await Promise.all(Object.keys(FILES).map((path) => get(path, (n) => onProgress((done += n) / total))));
     const session = (bytes) => root.ort.InferenceSession.create(bytes);
-    return { finder: await session(find), readers: [{ session: await session(latin), alphabet, allowed: root.LabelOcr.allow(alphabet, /./) }] };
+    const reader = async (bytes, list, letters, more) => {
+      const alphabet = root.LabelOcr.alphabetOf(new TextDecoder().decode(list));
+      return { session: await session(bytes), alphabet, allowed: root.LabelOcr.allow(alphabet, letters), ...more };
+    };
+    return { finder: await session(find), readers: [await reader(latin, latinList, /./), await reader(arabic, arabicList, root.LabelOcr.ARABIC, { arabic: true })] };
   }
 
   root.onmessage = async ({ data }) => {
