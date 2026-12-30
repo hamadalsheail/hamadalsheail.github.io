@@ -1,6 +1,7 @@
 // Nutri Scanner: camera -> barcode -> Open Food Facts lookup -> A-E score.
 // The score and the points behind it come from the database. When it has none, the
-// numbers on the label can be typed in, and grade.js works the score out.
+// numbers on the label can be typed in, or read from a photo by label-worker.js,
+// and grade.js works the score out.
 (function () {
   const API = 'https://world.openfoodfacts.org/api/v2/product/';
   const FIELDS = 'product_name,product_name_ar,product_name_en,brands,quantity,nutrition_grades,nutriscore_data,nutriments,serving_size,serving_quantity,serving_quantity_unit,product_quantity_unit,misc_tags,categories_tags';
@@ -20,8 +21,15 @@
     notFound: ['This product is not in the database.', 'هذا المنتج غير موجود في قاعدة البيانات.'],
     noScore: ['This product has no score yet.', 'لا يوجد تقييم لهذا المنتج بعد.'],
     notCovered: ['The formula does not cover this kind of product, so it has no score.', 'لا تشمل المعادلة هذا النوع من المنتجات، فلا تقييم له.'],
-    canEnter: ['Enter the numbers on its label to calculate its score.', 'أدخل الأرقام المكتوبة على ملصقه لحساب تقييمه.'],
-    enter: ['Enter label numbers', 'أدخل أرقام الملصق'],
+    canEnter: ['Scan the nutrition facts on its package, or type them, to calculate its score.', 'امسح قائمة الحقائق التغذوية على عبوته أو اكتبها لحساب تقييمه.'],
+    scanLabel: ['Scan nutrition facts', 'امسح قائمة الحقائق التغذوية'],
+    enter: ['Enter nutritional facts', 'أدخل الحقائق التغذوية'],
+    gettingReader: ['Downloading the reader. This happens once.', 'جارٍ تنزيل القارئ، ويحدث هذا مرة واحدة.'],
+    reading: ['Reading the label…', 'جارٍ قراءة الملصق…'],
+    readAll: ['All the numbers were filled in. Compare each one with the photo before you calculate.', 'مُلئت كل الأرقام. قارن كل رقم بالصورة قبل حساب التقييم.'],
+    readSome: ['Some numbers were filled in. Compare each one with the photo, and complete or correct the marked boxes.', 'مُلئت بعض الأرقام. قارن كل رقم بالصورة، وأكمل الخانات المحددة أو صحّحها.'],
+    readNone: ['The label could not be read. Take a closer, straight photo in good light, or type the numbers.', 'تعذّرت قراءة الملصق. صوّره من قرب وبشكل مستقيم في إضاءة جيدة، أو اكتب الأرقام.'],
+    readerFailed: ['The reader did not load. Check your connection and try again, or type the numbers.', 'لم يُحمَّل القارئ. تحقّق من اتصالك وأعد المحاولة، أو اكتب الأرقام.'],
     edit: ['Edit numbers', 'عدّل الأرقام'],
     calculated: ['Calculated from the numbers you entered.', 'حُسب التقييم من الأرقام التي أدخلتها.'],
     noFiber: ['Fiber was left empty and counted as zero, so the real score may be better.', 'تُركت الألياف فارغة وحُسبت صفرًا، فقد يكون التقييم الحقيقي أفضل.'],
@@ -136,7 +144,7 @@
     const nodes = [both('p', 'nu-msg', MSG[key])];
     if (key === 'notFound') nodes.push(both('p', '', MSG.canEnter));
     if (code) nodes.push(codeLine(code));
-    if (key === 'notFound') nodes.push(labelButton('enter', {}, code));
+    if (key === 'notFound') nodes.push(labelButtons({}, code));
     showResult(nodes, onRetry);
   }
 
@@ -289,7 +297,7 @@
     } else if (grade === 'NOT-APPLICABLE') {
       nodes.push(both('p', 'nu-msg', MSG.notCovered));
     } else {
-      nodes.push(both('p', 'nu-msg', MSG.noScore), both('p', '', MSG.canEnter), labelButton('enter', product, code));
+      nodes.push(both('p', 'nu-msg', MSG.noScore), both('p', '', MSG.canEnter), labelButtons(product, code));
     }
 
     const any = product.product_name || product.product_name_en || product.product_name_ar;
@@ -572,13 +580,25 @@
   function labelButton(text, product, code) {
     const button = both('button', 'nu-btn nu-enter' + (text === 'edit' ? ' nu-plain' : ''), MSG[text]);
     button.type = 'button';
-    button.addEventListener('click', () => openForm(product, code));
+    button.addEventListener('click', () => {
+      openForm(product, code);
+      if (text === 'scanLabel') photoFile.click();
+    });
     return button;
+  }
+
+  function labelButtons(product, code) {
+    const box = el('div', 'nu-actions nu-enter');
+    const type = labelButton('enter', product, code);
+    type.classList.add('nu-plain');
+    box.append(labelButton('scanLabel', product, code), type);
+    return box;
   }
 
   function openForm(product, code) {
     if (code !== formCode) {
       form.reset();
+      clearPhoto();
       formCode = code;
       formProduct = product;
       const type = window.nutriType(product.categories_tags || []);
@@ -664,10 +684,104 @@
     window.scrollTo(0, 0);
   }
 
+  /* ---------- Numbers read from a photo of the label ---------- */
+
+  const photoFile = $('nu-photo-file');
+  const photoState = $('nu-photo-state');
+  const photoBar = $('nu-photo-bar');
+  const photoView = $('nu-photo-view');
+  const PHOTO_MAX = 3200; // longest side; phones run out of memory on more
+  const FROM_LABEL = { amount: 'amount', calories: 'calories', fat: 'fat', saturated: 'saturated', sodium: 'salt', sugars: 'sugars', fiber: 'fiber', protein: 'protein' };
+  let reader = null;
+
+  function stopReader() {
+    if (reader) reader.terminate(); // also frees the memory the reader took
+    reader = null;
+    photoBar.hidden = true;
+  }
+
+  function clearDoubts() {
+    form.querySelectorAll('.nu-doubt').forEach((field) => field.classList.remove('nu-doubt'));
+  }
+
+  function clearPhoto() {
+    stopReader();
+    clearDoubts();
+    photoState.replaceChildren();
+    if (photoView.src) URL.revokeObjectURL(photoView.src);
+    photoView.removeAttribute('src');
+    photoView.hidden = true;
+  }
+
+  function photoSays(key) {
+    photoState.replaceChildren(both('p', 'nu-photo-' + key, MSG[key]));
+  }
+
+  async function pixels(picture) {
+    await picture.decode();
+    const scale = Math.min(1, PHOTO_MAX / Math.max(picture.naturalWidth, picture.naturalHeight));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(picture.naturalWidth * scale);
+    canvas.height = Math.round(picture.naturalHeight * scale);
+    const pen = canvas.getContext('2d', { willReadFrequently: true });
+    pen.drawImage(picture, 0, 0, canvas.width, canvas.height);
+    const { data, width, height } = pen.getImageData(0, 0, canvas.width, canvas.height);
+    canvas.width = 0; // iPhones keep canvas memory until told otherwise
+    return { data, width, height };
+  }
+
+  async function readPhoto() {
+    const file = photoFile.files[0];
+    photoFile.value = ''; // so that the same photo can be picked again
+    if (!file) return;
+    clearPhoto();
+    clearErrors();
+    photoView.src = URL.createObjectURL(file);
+    photoView.hidden = false;
+    photoSays('reading');
+    const worker = reader = new Worker('/nutri/label-worker.js');
+    const end = (key) => { if (reader === worker) { stopReader(); photoSays(key); } };
+    worker.onerror = () => end('readerFailed');
+    worker.onmessage = ({ data }) => {
+      if (reader !== worker) return;
+      if (data.failed) return end(data.failed === 'load' ? 'readerFailed' : 'readNone');
+      if (data.result) { stopReader(); return fillFromLabel(data.result); }
+      const key = data.step === 'load' ? 'gettingReader' : 'reading';
+      if (!photoState.querySelector('.nu-photo-' + key)) photoSays(key);
+      photoBar.hidden = false;
+      photoBar.value = data.progress;
+    };
+    let image;
+    try { image = await pixels(photoView); } catch (error) { return end('readNone'); }
+    if (reader === worker) worker.postMessage(image, [image.data.buffer]);
+  }
+
+  // Every box is replaced, so no number from the database or an earlier photo is
+  // left among those of this label. What was not read stays empty and marked.
+  function fillFromLabel({ values, check }) {
+    const names = Object.keys(FROM_LABEL);
+    if (names.filter((name) => name in values).length < 3) return photoSays('readNone');
+    form.elements.saltUnit.value = 'sodium';
+    let marked = 0;
+    for (const name of names) {
+      const box = form.elements[FROM_LABEL[name]];
+      box.value = name in values ? String(values[name]) : '';
+      if (!(name in values) || check.includes(name)) { box.closest('.nu-field').classList.add('nu-doubt'); marked++; }
+    }
+    photoSays(marked ? 'readSome' : 'readAll');
+  }
+
+  $('nu-photo-take').addEventListener('click', () => photoFile.click());
+  photoFile.addEventListener('change', readPhoto);
+  form.addEventListener('input', ({ target }) => {
+    const field = target.closest('.nu-field');
+    if (field) field.classList.remove('nu-doubt');
+  });
+
   form.addEventListener('submit', calculate);
   form.addEventListener('change', fitForm);
   form.addEventListener('input', clearErrors);
-  $('nu-form-cancel').addEventListener('click', () => show('nu-result'));
+  $('nu-form-cancel').addEventListener('click', () => { stopReader(); show('nu-result'); });
 
   /* ---------- Buttons ---------- */
 

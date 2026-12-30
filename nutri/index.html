@@ -74,6 +74,14 @@ sitemap: false
 
   <!-- Shown when the database has no score: the numbers are typed in from the label. -->
   <section class="nu-panel" id="nu-label" tabindex="-1" hidden>
+    <input type="file" id="nu-photo-file" accept="image/*" capture="environment" hidden>
+    <div class="nu-photo">
+      <button type="button" class="nu-btn" id="nu-photo-take"><span data-lang="en">Scan nutrition facts</span><span data-lang="ar">امسح قائمة الحقائق التغذوية</span></button>
+      <p class="nu-basis-note" id="nu-photo-tip"><span data-lang="en">Take a straight, close photo of the table. Your phone reads it, and the photo is not sent anywhere. The first use downloads a reader of about 17 MB.</span><span data-lang="ar">صوّر الجدول من قرب وبشكل مستقيم. يقرؤه جوالك، ولا تُرسل الصورة إلى أي جهة. ويُنزَّل عند أول استخدام قارئ حجمه نحو 17 م.ب.</span></p>
+      <div id="nu-photo-state" role="status"></div>
+      <progress id="nu-photo-bar" max="1" value="0" hidden></progress>
+      <img id="nu-photo-view" alt="" hidden>
+    </div>
     <form id="nu-form" class="nu-form" novalidate>
       <fieldset>
         <legend><span data-lang="en">Kind of product</span><span data-lang="ar">نوع المنتج</span></legend>
