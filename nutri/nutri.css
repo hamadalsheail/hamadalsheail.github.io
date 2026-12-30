@@ -86,7 +86,7 @@
   border-inline-start: 3px solid var(--accent);
 }
 
-.nu-about { margin-top: 2.25rem; }
+.nu-about { margin: 1.75rem 0; }
 .nu-about h2 { margin: 0 0 0.5rem; color: var(--accent-text); font-size: 1.5rem; line-height: 1.3; }
 .nu-about p { margin: 0; }
 .nu-about ul { margin: 0.5rem 0; padding-inline-start: 1.2rem; }
