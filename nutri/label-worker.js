@@ -105,7 +105,7 @@
     const total = Object.values(FILES).reduce((sum, size) => sum + size);
     let done = 0;
     const [find, latin, latinList, arabic, arabicList] = await Promise.all(Object.keys(FILES).map((path) => get(path, (n) => onProgress((done += n) / total))));
-    const session = (bytes) => root.ort.InferenceSession.create(bytes);
+    const session = (bytes) => root.ort.InferenceSession.create(bytes, { logSeverityLevel: 3 });
     const reader = async (bytes, list, letters, more) => {
       const alphabet = root.LabelOcr.alphabetOf(new TextDecoder().decode(list));
       return { session: await session(bytes), alphabet, allowed: root.LabelOcr.allow(alphabet, letters), ...more };

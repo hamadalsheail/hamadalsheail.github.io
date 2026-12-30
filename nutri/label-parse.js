@@ -411,7 +411,11 @@
       for (const attempt of tries) {
         const hit = attempt();
         // The bracket in "(٧٠ g)" can be read as a one.
-        if (hit && arabic && hit.value > 100 && hit.value % 10 === 1) return put('amount', Math.floor(hit.value / 10), false);
+        if (hit && arabic && hit.value > 100 && hit.value % 10 === 1) {
+          const less = Math.floor(hit.value / 10), { calories = 0, fat = 0, carbs = 0, protein = 0 } = found;
+          const fits = calories <= less * 9.2 && fat + carbs + protein <= less * 1.08;
+          return put('amount', fits ? less : hit.value - 1, false);
+        }
         if (hit && hit.value > 0) return put('amount', hit.value, hit.sure);
       }
     }
