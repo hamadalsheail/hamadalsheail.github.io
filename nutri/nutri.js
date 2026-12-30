@@ -1,6 +1,7 @@
 // Nutri Scanner: camera -> barcode -> Open Food Facts lookup -> A-E score.
 // The score and the points behind it come from the database. When it has none, the
 // numbers on the label can be typed in, and grade.js works the score out.
+// Products can also be collected into a meal, which meal.js scores.
 (function () {
   const API = 'https://world.openfoodfacts.org/api/v2/product/';
   const FIELDS = 'product_name,product_name_ar,product_name_en,brands,quantity,nutrition_grades,nutriscore_data,nutriments,serving_size,serving_quantity,serving_quantity_unit,product_quantity_unit,misc_tags,categories_tags';
@@ -47,6 +48,25 @@
     wrongAdvice: ['Use the label on the package. The score may be wrong too.', 'اعتمد على ملصق المنتج، فقد يكون التقييم خاطئًا أيضًا.'],
     factsTitle: ['Nutrition Facts', 'الحقائق التغذوية'],
     notListed: ['Not listed', 'غير مذكور'],
+    mealStart: ['Rate a meal', 'قيّم وجبة'],
+    amountEaten: ['Amount you eat', 'الكمية التي تتناولها'],
+    amountHint: ['Weigh it the way the label counts it: dry for pasta and rice, for example.', 'احسبها كما يحسبها الملصق، فالمعكرونة والأرز مثلًا قبل الطبخ.'],
+    addToMeal: ['Add to meal', 'أضف إلى الوجبة'],
+    badAmount: ['Enter an amount above zero.', 'أدخل كمية أكبر من صفر.'],
+    cannotAdd: ['To add this product to a meal, enter its label numbers first.', 'لإضافة هذا المنتج إلى وجبة، أدخل أرقام ملصقه أولًا.'],
+    mealTitle: ['Meal score', 'تقييم الوجبة'],
+    drinksTitle: ['Drinks score', 'تقييم المشروبات'],
+    drinksApart: ['Drinks have their own scale, so they are scored apart from the food.', 'للمشروبات مقياس خاص، لذلك تُقيَّم وحدها.'],
+    waterLeftOut: ['Plain water is left out of this score, because it would hide the sugar in the other drinks.', 'لا يدخل الماء في هذا التقييم، لأنه يخفي سكر المشروبات الأخرى.'],
+    mealItems: ['In this meal', 'في هذه الوجبة'],
+    mealTotal: ['Whole meal', 'الوجبة كاملة'],
+    mealBasis: ['The foods are scored together, as if mixed into one dish. The letter rates the mix, not how much you eat, so check the calories too.', 'تُقيَّم الأطعمة معًا كأنها طبق واحد. والحرف يقيّم المزيج لا الكمية، فانظر إلى السعرات أيضًا.'],
+    mealNoFiber: ['Fiber is missing for some products and counted as zero, so the real score may be better.', 'الألياف غير مذكورة لبعض المنتجات وحُسبت صفرًا، فقد يكون التقييم الحقيقي أفضل.'],
+    mealDoubt: ['Some products have values that cannot be right, so this score may be wrong. They are marked below.', 'لبعض المنتجات قيم لا يمكن أن تكون صحيحة، فقد يكون التقييم خاطئًا. وهي محددة أدناه.'],
+    checkValues: ['Values look wrong', 'قيم غير صحيحة'],
+    mealEmpty: ['Scan each product in the meal and enter how much of it you eat. The page adds them up and gives the meal one score, with a separate one for drinks.', 'امسح كل منتج في الوجبة وأدخل الكمية التي تتناولها منه، فتجمعها الصفحة وتعطي الوجبة تقييمًا واحدًا، وللمشروبات تقييمًا منفصلًا.'],
+    scanFirst: ['Scan first product', 'امسح أول منتج'],
+    scanAnother: ['Add another product', 'أضف منتجًا آخر'],
   };
 
   // Protein, fat, carbs and fiber always come first, listed or not. The others
@@ -114,7 +134,7 @@
   }
 
   function show(id) {
-    for (const panel of ['nu-start', 'nu-scan', 'nu-result', 'nu-label']) $(panel).hidden = panel !== id;
+    for (const panel of ['nu-start', 'nu-scan', 'nu-result', 'nu-label', 'nu-meal']) $(panel).hidden = panel !== id;
   }
 
   function showResult(nodes, onRetry) {
@@ -270,17 +290,33 @@
     else showMessage(failure, { code, onRetry: failure === 'notFound' ? null : again });
   }
 
+  function gradeScale(grade) {
+    const scale = el('div', 'nu-scale');
+    scale.setAttribute('role', 'img');
+    scale.setAttribute('aria-label', MSG.score[window.siteLang() === 'en' ? 0 : 1] + ': ' + grade);
+    for (const letter of 'ABCDE') scale.append(el('span', letter === grade ? 'is-on nu-g-' + letter.toLowerCase() : '', letter));
+    return scale;
+  }
+
+  // [English, Arabic]
+  function productName(product) {
+    const any = product.product_name || product.product_name_en || product.product_name_ar;
+    return [product.product_name_en || any || MSG.unnamed[0], product.product_name_ar || any || MSG.unnamed[1]];
+  }
+
+  function nameNode(tag, className, names) {
+    const node = both(tag, className, names);
+    node.querySelectorAll('span').forEach((span) => { span.dir = 'auto'; });
+    return node;
+  }
+
   // entered: the numbers were typed in from the label, not read from the database.
   function showProduct(product, code, entered) {
     const grade = String(product.nutrition_grades || '').toUpperCase();
     const nodes = [];
 
     if (/^[A-E]$/.test(grade)) {
-      const scale = el('div', 'nu-scale');
-      scale.setAttribute('role', 'img');
-      scale.setAttribute('aria-label', MSG.score[window.siteLang() === 'en' ? 0 : 1] + ': ' + grade);
-      for (const letter of 'ABCDE') scale.append(el('span', letter === grade ? 'is-on nu-g-' + letter.toLowerCase() : '', letter));
-      nodes.push(scale, whyLine(grade, product));
+      nodes.push(gradeScale(grade), whyLine(grade, product));
       if (entered) {
         nodes.push(both('p', 'nu-basis-note', MSG.calculated));
         if (entered.noFiber) nodes.push(both('p', 'nu-basis-note', MSG.noFiber));
@@ -292,13 +328,8 @@
       nodes.push(both('p', 'nu-msg', MSG.noScore), both('p', '', MSG.canEnter), labelButton('enter', product, code));
     }
 
-    const any = product.product_name || product.product_name_en || product.product_name_ar;
-    const name = both('p', 'nu-name', [
-      product.product_name_en || any || MSG.unnamed[0],
-      product.product_name_ar || any || MSG.unnamed[1],
-    ]);
-    name.querySelectorAll('span').forEach((span) => { span.dir = 'auto'; });
-    if (any || !entered) nodes.push(name);
+    const named = product.product_name || product.product_name_en || product.product_name_ar;
+    if (named || !entered) nodes.push(nameNode('p', 'nu-name', productName(product)));
 
     const details = [product.brands, product.quantity].filter(Boolean);
     if (details.length) {
@@ -309,7 +340,9 @@
       });
       nodes.push(meta);
     }
-    nodes.push(codeLine(code), factsPanel(product, entered));
+    nodes.push(codeLine(code));
+    if (/^[A-E]$/.test(grade)) nodes.push(mealAdder(product, code, entered));
+    nodes.push(factsPanel(product, entered));
     showResult(nodes);
   }
 
@@ -551,12 +584,16 @@
   let formProduct = {};
 
   // Reads 1.5, 1,5 and ١٫٥ alike. Empty gives null, anything unreadable NaN.
-  function typed(name) {
-    const text = form.elements[name].value.trim()
+  function readNumber(input) {
+    const text = input.value.trim()
       .replace(/[٠-٩]/g, (digit) => digit.charCodeAt(0) - 0x660)
       .replace(/[,٫،]/, '.');
     if (!text) return null;
     return /^(\d+\.?\d*|\.\d+)$/.test(text) ? Number(text) : NaN;
+  }
+
+  function typed(name) {
+    return readNumber(form.elements[name]);
   }
 
   function chosenType() {
@@ -660,7 +697,7 @@
       sweeteners: form.elements.sweeteners.checked,
     });
     product.nutrition_grades = product.nutriscore_data.grade;
-    showProduct(product, formCode, { noFiber });
+    showProduct(product, formCode, { noFiber, type });
     window.scrollTo(0, 0);
   }
 
@@ -668,6 +705,262 @@
   form.addEventListener('change', fitForm);
   form.addEventListener('input', clearErrors);
   $('nu-form-cancel').addEventListener('click', () => show('nu-result'));
+
+  /* ---------- Meal ---------- */
+
+  const MEAL_KEY = 'nutriMeal';
+  const KJ_PER_KCAL = 4.184;
+  // meal.js's names for the values, and the database's.
+  const PER_100 = { energy: 'energy', fat: 'fat', saturated: 'saturated-fat', carbs: 'carbohydrates', sugars: 'sugars', salt: 'salt', proteins: 'proteins', fiber: 'fiber' };
+  // What a product must have to be scored, beside its fiber.
+  const NEEDED = ['energy', 'saturated', 'sugars', 'salt', 'proteins'];
+  let meal = loadMeal();
+  let cleared = [];
+
+  // Kept until the tab closes, so a reload does not lose a half-scanned meal.
+  function loadMeal() {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(MEAL_KEY));
+      return Array.isArray(saved) ? saved.filter((item) => item && item.per100 && item.amount > 0) : [];
+    } catch (error) {
+      return [];
+    }
+  }
+
+  function saveMeal() {
+    try { sessionStorage.setItem(MEAL_KEY, JSON.stringify(meal)); } catch (error) { /* storage is off: the meal lasts until reload */ }
+    const text = meal.length ? ['My meal (' + meal.length + ')', 'وجبتي (' + meal.length + ')'] : MSG.mealStart;
+    for (const button of document.querySelectorAll('.nu-open-meal')) {
+      button.replaceChildren(...both('span', '', text).childNodes);
+    }
+    $('nu-result-meal').hidden = !meal.length;
+  }
+
+  function productType(product, entered) {
+    if (entered) return entered.type;
+    const data = product.nutriscore_data || {};
+    const is = (flag) => Boolean(Number(data[flag])); // the database mixes 1, '1' and true
+    if (is('is_water')) return 'water';
+    if (is('is_beverage')) return 'drink';
+    if (is('is_cheese')) return 'cheese';
+    if (is('is_fat_oil_nuts_seeds')) return 'fat';
+    return is('is_red_meat_product') ? 'meat' : 'food';
+  }
+
+  // Values per 100 g or ml, as the product was scored; null for each one missing.
+  function valuesPer100(product) {
+    const stored = product.nutriments || {};
+    const components = (product.nutriscore_data || {}).components || {};
+    const parts = [...(components.negative || []), ...(components.positive || [])];
+    const num = (value) => (value === undefined || value === null || value === '' || !Number.isFinite(Number(value)) ? null : Number(value));
+    const scored = (id) => num((parts.find((part) => part.id === id) || {}).value);
+    const readForm = (suffix) => {
+      const at = (key) => num(stored[key + suffix + '_100g']);
+      const values = {};
+      for (const [name, key] of Object.entries(PER_100)) values[name] = at(key);
+      if (values.energy === null && at('energy-kcal') !== null) values.energy = at('energy-kcal') * KJ_PER_KCAL;
+      if (values.salt === null && at('sodium') !== null) values.salt = at('sodium') * SALT_PER_SODIUM;
+      return values;
+    };
+    // Powders are scored as prepared: use the set of values the score was built on.
+    const energy = scored('energy');
+    const forms = [readForm(''), readForm('_prepared')];
+    const values = forms.find((form) => energy !== null && form.energy !== null && Math.abs(form.energy - energy) <= 1 + energy * 0.02)
+      || forms.find((form) => form.energy !== null) || forms[0];
+    values.fruits = Math.min(scored('fruits_vegetables_legumes') || 0, 100); // the database's estimates can pass 100
+    return values;
+  }
+
+  function mealItem(product, code, entered) {
+    const type = productType(product, entered);
+    const water = type === 'water';
+    const per100 = water ? {} : valuesPer100(product);
+    const needed = type === 'fat' ? [...NEEDED, 'fat'] : NEEDED;
+    if (!water && needed.some((key) => per100[key] === null)) return null;
+    const facts = factReader(product);
+    const unit = scoreUnit(product);
+    const sweetener = (((product.nutriscore_data || {}).components || {}).negative || []).find((part) => part.id === 'non_nutritive_sweeteners');
+    return {
+      code,
+      name: productName(product),
+      grade: String(product.nutrition_grades).toUpperCase(),
+      type,
+      unit,
+      per100,
+      sweeteners: Boolean(sweetener && sweetener.points > 0),
+      doubt: Boolean(facts && impossible(facts, facts.prepared ? unit : baseUnit(product)).length),
+    };
+  }
+
+  function unitNode(unit) {
+    return both('span', 'nu-unit', [unit, UNIT_AR[unit]]);
+  }
+
+  function amountInput(value) {
+    const input = el('input');
+    input.type = 'text';
+    input.inputMode = 'decimal';
+    input.autocomplete = 'off';
+    input.value = value;
+    return input;
+  }
+
+  // The box under a scored product that puts it in the meal.
+  function mealAdder(product, code, entered) {
+    const item = mealItem(product, code, entered);
+    if (!item) {
+      const box = el('div', 'nu-adder');
+      box.append(both('p', 'nu-basis-note', MSG.cannotAdd), labelButton('enter', product, code));
+      return box;
+    }
+    const box = el('form', 'nu-adder');
+    box.noValidate = true;
+    const serving = Number(product.serving_quantity);
+    const sameUnit = !product.serving_quantity_unit || product.serving_quantity_unit === item.unit;
+    const input = amountInput(serving > 0 && sameUnit ? number(serving) : '');
+    const label = el('label', 'nu-field');
+    label.append(both('span', '', MSG.amountEaten), input, unitNode(item.unit));
+    const error = el('div', 'nu-form-error');
+    error.setAttribute('role', 'alert');
+    const button = both('button', 'nu-btn', MSG.addToMeal);
+    button.type = 'submit';
+    box.append(label);
+    if (item.unit === 'g') box.append(both('p', 'nu-basis-note', MSG.amountHint));
+    box.append(error, button);
+    input.addEventListener('input', () => { input.removeAttribute('aria-invalid'); error.replaceChildren(); });
+    box.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const eaten = readNumber(input);
+      if (!(eaten > 0)) {
+        input.setAttribute('aria-invalid', 'true');
+        error.replaceChildren(both('p', '', MSG.badAmount));
+        return input.focus();
+      }
+      // The same product again adds to its amount; its values may have been edited.
+      const before = meal.findIndex((other) => other.code === code && other.unit === item.unit);
+      if (before < 0) meal.push({ ...item, amount: eaten });
+      else meal[before] = { ...item, amount: meal[before].amount + eaten };
+      cleared = [];
+      saveMeal();
+      openMeal();
+    });
+    return box;
+  }
+
+  function mealScore(title, data, unit) {
+    const grade = data.grade.toUpperCase();
+    return [both('h2', 'nu-meal-title', title), gradeScale(grade), whyLine(grade, { nutriscore_data: data, product_quantity_unit: unit })];
+  }
+
+  // Redrawn whenever an amount changes; the list with the amounts is not, so
+  // typing keeps its place.
+  function drawScore(scoreBox, totalBox) {
+    const result = window.nutriMeal(meal);
+    const nodes = [];
+    const note = (message) => nodes.push(both('p', 'nu-basis-note', message));
+    if (result.food) {
+      nodes.push(...mealScore(MSG.mealTitle, result.food, 'g'));
+      note(MSG.mealBasis);
+    }
+    if (result.drinks) {
+      const box = el('div', result.food ? 'nu-drinks' : '');
+      box.append(...mealScore(MSG.drinksTitle, result.drinks, 'ml'));
+      if (result.food) box.append(both('p', 'nu-basis-note', MSG.drinksApart));
+      if (result.waterLeftOut) box.append(both('p', 'nu-basis-note', MSG.waterLeftOut));
+      nodes.push(box);
+    }
+    if (result.food && result.totals.fiber === null) note(MSG.mealNoFiber);
+    if (meal.some((item) => item.doubt)) nodes.push(both('p', 'nu-warn', MSG.mealDoubt));
+    scoreBox.replaceChildren(...nodes);
+
+    const { totals } = result;
+    const sums = { 'saturated-fat': totals.saturated, carbohydrates: totals.carbs, 'energy-kcal': totals.energy === null ? null : totals.energy / KJ_PER_KCAL };
+    const facts = { read: (key) => (key in sums ? sums[key] : key in totals ? totals[key] : null) };
+    const amounts = [];
+    if (result.foodAmount) amounts.push([number(result.foodAmount) + ' g of food', number(result.foodAmount) + ' غ من الطعام']);
+    if (result.drinkAmount) amounts.push([number(result.drinkAmount) + ' ml of drinks', number(result.drinkAmount) + ' مل من المشروبات']);
+    const calories = OTHERS.filter(([key]) => key === 'energy-kcal');
+    const others = OTHERS.filter(([key]) => key !== 'energy-kcal');
+    const table = el('table');
+    table.append(factRows([...calories, ...MAIN], facts, 'meal', true), factRows(others, facts, 'meal', false));
+    totalBox.replaceChildren(both('h2', '', MSG.mealTotal), both('p', '', [amounts.map((a) => a[0]).join(', '), amounts.map((a) => a[1]).join('، ')]), table);
+  }
+
+  function mealRow(item, redraw) {
+    const row = el('li', 'nu-item');
+    const badge = el('b', 'nu-badge nu-g-' + item.grade.toLowerCase(), item.grade);
+    badge.lang = 'en';
+    const name = nameNode('span', 'nu-item-name', item.name);
+    if (item.doubt) name.append(both('small', 'nu-item-doubt', MSG.checkValues));
+    const input = amountInput(number(item.amount));
+    const label = el('label', 'nu-item-amount');
+    const hidden = nameNode('span', 'nu-sr', [MSG.amountEaten[0] + ': ' + item.name[0], MSG.amountEaten[1] + ': ' + item.name[1]]);
+    label.append(hidden, input, unitNode(item.unit));
+    input.addEventListener('change', () => {
+      const eaten = readNumber(input);
+      if (eaten > 0) {
+        item.amount = eaten;
+        saveMeal();
+        redraw();
+      } else {
+        input.value = number(item.amount);
+      }
+    });
+    const remove = el('button', 'nu-item-remove');
+    remove.type = 'button';
+    remove.append(el('span', '', '×'), nameNode('span', 'nu-sr', ['Remove ' + item.name[0], 'احذف ' + item.name[1]]));
+    remove.firstChild.setAttribute('aria-hidden', 'true');
+    remove.addEventListener('click', () => {
+      meal = meal.filter((other) => other !== item);
+      saveMeal();
+      drawMeal();
+      $('nu-meal-out').focus({ preventScroll: true });
+    });
+    row.append(badge, name, label, remove);
+    return row;
+  }
+
+  function drawMeal() {
+    const nodes = [];
+    if (meal.length) {
+      const scoreBox = el('div');
+      const totalBox = el('div', 'nu-facts');
+      const redraw = () => drawScore(scoreBox, totalBox);
+      const list = el('ul', 'nu-items');
+      for (const item of meal) list.append(mealRow(item, redraw));
+      redraw();
+      nodes.push(scoreBox, both('h2', 'nu-meal-title', MSG.mealItems), list, totalBox);
+    } else {
+      nodes.push(both('h2', 'nu-meal-title', MSG.mealStart), both('p', '', MSG.mealEmpty));
+    }
+    $('nu-meal-out').replaceChildren(...nodes);
+    $('nu-meal-scan').replaceChildren(...both('span', '', meal.length ? MSG.scanAnother : MSG.scanFirst).childNodes);
+    $('nu-meal-clear').hidden = !meal.length;
+    $('nu-meal-undo').hidden = !cleared.length;
+    $('nu-meal-back').hidden = meal.length > 0;
+  }
+
+  function openMeal() {
+    drawMeal();
+    show('nu-meal');
+    $('nu-meal-out').focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }
+
+  // Swaps the meal for another one, so clearing can be undone.
+  function replaceMeal(next, old) {
+    meal = next;
+    cleared = old;
+    saveMeal();
+    openMeal();
+  }
+
+  $('nu-meal-scan').addEventListener('click', startCamera);
+  $('nu-meal-clear').addEventListener('click', () => replaceMeal([], meal));
+  $('nu-meal-undo').addEventListener('click', () => replaceMeal(cleared, []));
+  $('nu-meal-back').addEventListener('click', () => show('nu-start'));
+  document.querySelectorAll('.nu-open-meal').forEach((button) => button.addEventListener('click', openMeal));
+  saveMeal(); // names the meal buttons
 
   /* ---------- Buttons ---------- */
 
