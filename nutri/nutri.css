@@ -8,12 +8,13 @@
   --nu-c: #80592B; --nu-c-ink: #EDE8E5;
   --nu-d: #554839; --nu-d-ink: #EDE8E5;
   --nu-e: #242424; --nu-e-ink: #EDE8E5;
+  --nu-red: #B3261E;
 }
 /* On the dark theme E is grey, because ink would vanish into the page. */
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .nutri-page { --nu-d: #6B5D4E; --nu-e: #4A4643; }
+  :root:not([data-theme="light"]) .nutri-page { --nu-d: #6B5D4E; --nu-e: #4A4643; --nu-red: #FF8A80; }
 }
-:root[data-theme="dark"] .nutri-page { --nu-d: #6B5D4E; --nu-e: #4A4643; }
+:root[data-theme="dark"] .nutri-page { --nu-d: #6B5D4E; --nu-e: #4A4643; --nu-red: #FF8A80; }
 .nu-g-a { --g: var(--nu-a); --g-ink: var(--nu-a-ink); }
 .nu-g-b { --g: var(--nu-b); --g-ink: var(--nu-b-ink); }
 .nu-g-c { --g: var(--nu-c); --g-ink: var(--nu-c-ink); }
@@ -237,13 +238,17 @@ html[lang="en"] .nu-scale .is-on { padding-top: 0.5rem; } /* Newsreader capitals
   text-align: center;
 }
 .nu-field input[type="text"]:focus-visible, .nu-item-amount input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.nu-field input[aria-invalid] { border: 2px solid var(--accent-text); }
+.nu-field input[aria-invalid], .nu-item-amount input[aria-invalid] { border: 2px solid var(--nu-red); }
 .nu-either { display: grid; }
 .nu-either label { display: flex; align-items: center; gap: 0.5rem; min-height: 2rem; cursor: pointer; }
 .nu-form input[type="radio"], .nu-form input[type="checkbox"] { accent-color: var(--accent); }
 .nu-check { display: flex; align-items: center; gap: 0.6rem; min-height: 2.75rem; margin-bottom: 1.25rem; cursor: pointer; }
 .nu-check input { flex: none; width: 1.3rem; height: 1.3rem; }
-.nu-form-error { font-weight: 600; }
+.nu-form-error { font-weight: 600; color: var(--nu-red); }
+/* What still has to be filled in: a red bar along its side. */
+.nu-form .nu-missing, :root .nu-form .nu-field.nu-missing { box-shadow: none; border-inline-start: 4px solid var(--nu-red); padding-inline-start: 0.8rem; }
+.nu-form > .nu-form-error:not(:empty) { border-inline-start: 4px solid var(--nu-red); padding-inline-start: 0.8rem; margin-bottom: 1rem; }
+.nu-fields > .nu-form-error:not(:empty) { padding: 0.75rem 0 0; border-top: 1px solid var(--rule); }
 .nu .nu-form-error p { margin: 0 0 0.75rem; }
 
 .nu-adder { margin: 1.5rem 0 0; padding: 0.6rem 1rem 1rem; border: 1px solid var(--rule); border-radius: 8px; }
