@@ -34,6 +34,12 @@
     readSome: ['Some numbers were filled in. Compare each one with the photo, and complete or correct the marked boxes.', 'مُلئت بعض الأرقام. قارن كل رقم بالصورة، وأكمل الخانات المحددة أو صحّحها.'],
     readNone: ['The label could not be read. Take a closer, straight photo in good light, or type the numbers.', 'تعذّرت قراءة الملصق. صوّره من قرب وبشكل مستقيم في إضاءة جيدة، أو اكتب الأرقام.'],
     readerFailed: ['The reader did not load. Check your connection and try again, or type the numbers.', 'لم يُحمَّل القارئ. تحقّق من اتصالك وأعد المحاولة، أو اكتب الأرقام.'],
+    justKind: ['Only the kind of product is missing. Choose it to get the score.', 'لا ينقص إلا نوع المنتج. اختره لحساب التقييم.'],
+    chooseKind: ['Choose the kind of product', 'اختر نوع المنتج'],
+    complete: ['Complete the numbers', 'أكمل الأرقام'],
+    fromDatabase: ['Calculated from the facts in the database. Fruit, vegetables and legumes were counted as under 40%.', 'حُسب التقييم من الحقائق المسجلة في قاعدة البيانات، واحتُسبت نسبة الفواكه والخضار والبقوليات أقل من 40%.'],
+    noFiberListed: ['Fiber is not listed and was counted as zero, so the real score may be better.', 'الألياف غير مذكورة وحُسبت صفرًا، فقد يكون التقييم الحقيقي أفضل.'],
+    noSweeteners: ['It was scored as having no sweeteners. If it has any, edit the numbers.', 'حُسب التقييم على أنه بلا مُحلّيات. إن كان يحتوي عليها، فعدّل الأرقام.'],
     edit: ['Edit numbers', 'عدّل الأرقام'],
     calculated: ['Calculated from the numbers you entered.', 'حُسب التقييم من الأرقام التي أدخلتها.'],
     noFiber: ['Fiber was left empty and counted as zero, so the real score may be better.', 'تُركت الألياف فارغة وحُسبت صفرًا، فقد يكون التقييم الحقيقي أفضل.'],
@@ -364,8 +370,14 @@
   // entered: { type }, for numbers typed in from the label rather than read from the
   // database. A food from the list in foods.js has a portion as well.
   function showProduct(product, code, entered) {
-    const grade = String(product.nutrition_grades || '').toUpperCase();
+    let grade = String(product.nutrition_grades || '').toUpperCase();
     const nodes = [];
+    const known = entered || /^[A-E]$|^NOT-APPLICABLE$/.test(grade) ? null : fromDatabase(product);
+    if (known && known.type && !known.missing.length) {
+      const data = window.nutriGrade(known.type, { ...known.values, fiber: known.values.fiber || 0, fruits: 0 });
+      product = { ...product, nutriscore_data: data, nutrition_grades: data.grade };
+      grade = data.grade.toUpperCase();
+    }
 
     if (/^[A-E]$/.test(grade)) {
       nodes.push(gradeScale(grade), whyLine(grade, product));
@@ -375,9 +387,26 @@
         nodes.push(both('p', 'nu-basis-note', MSG.calculated));
         if (entered.noFiber) nodes.push(both('p', 'nu-basis-note', MSG.noFiber));
         nodes.push(labelButton('edit', product, code));
+      } else if (known) {
+        nodes.push(both('p', 'nu-basis-note', MSG.fromDatabase));
+        if (known.values.fiber === null) nodes.push(both('p', 'nu-basis-note', MSG.noFiberListed));
+        if (known.type === 'drink') nodes.push(both('p', 'nu-basis-note', MSG.noSweeteners));
+        nodes.push(labelButton('edit', product, code));
       }
     } else if (grade === 'NOT-APPLICABLE') {
       nodes.push(both('p', 'nu-msg', MSG.notCovered));
+    } else if (known) {
+      // Most of it is in the database: ask only for the rest.
+      const { missing } = known;
+      const names = (language) => missing.map((name) => MISSING[name][language]);
+      const text = missing.length
+        ? ['The database is missing: ' + names(0).join(', ') + '. Add it from the package to get the score. The other numbers are already filled in.',
+          'ينقص قاعدة البيانات: ' + names(1).join('، ') + '. أضف ما ينقص من العبوة لحساب التقييم، وبقية الأرقام معبأة.']
+        : MSG.justKind;
+      const button = both('button', 'nu-btn nu-enter', missing.length ? MSG.complete : MSG.chooseKind);
+      button.type = 'button';
+      button.addEventListener('click', () => openForm(product, code, missing));
+      nodes.push(both('p', 'nu-msg', MSG.noScore), both('p', '', text), button);
     } else {
       nodes.push(both('p', 'nu-msg', MSG.noScore), both('p', '', MSG.canEnter), labelButtons(product, code));
     }
@@ -637,6 +666,36 @@
   let formCode = null; // the barcode the form was last filled for
   let formProduct = {};
 
+  const MISSING = {
+    calories: ['calories', 'السعرات الحرارية'],
+    fat: ['total fat', 'مجموع الدهون'],
+    saturated: ['saturated fat', 'الدهون المشبعة'],
+    salt: ['sodium or salt', 'الصوديوم أو الملح'],
+    sugars: ['total sugars', 'مجموع السكريات'],
+    protein: ['protein', 'البروتين'],
+  };
+
+  // Dry values of powders and noodles would give a wrong score.
+  function soldDry(product) {
+    return (product.misc_tags || []).includes('en:nutriscore-missing-prepared-nutrition-data');
+  }
+
+  // What the database has towards a score it did not give: { type, values, missing }.
+  // Null when it has too little, or numbers that cannot be right.
+  function fromDatabase(product) {
+    const facts = factReader(product);
+    if (!facts || !facts.has['100g'] || soldDry(product)) return null;
+    const type = window.nutriType(product.categories_tags || []);
+    const unit = type === 'drink' || type === 'water' ? 'ml' : baseUnit(product);
+    if (impossible(facts, unit).length) return null;
+    const { energy, saturated, fat, sugars, salt, proteins, fiber } = valuesPer100(product);
+    const values = { energy, saturated, fat, sugars, salt, proteins, fiber };
+    const needed = { calories: energy, saturated, salt, sugars, protein: proteins };
+    if (type === 'fat') needed.fat = fat;
+    const missing = type === 'water' ? [] : Object.keys(MISSING).filter((name) => needed[name] === null);
+    return missing.length > 2 ? null : { type, values, missing };
+  }
+
   // Reads 1.5, 1,5 and ١٫٥ alike. Empty gives null, anything unreadable NaN.
   function readNumber(input) {
     const text = input.value.trim()
@@ -675,7 +734,8 @@
     return box;
   }
 
-  function openForm(product, code) {
+  // missing: the boxes the database left empty, when only they are asked for.
+  function openForm(product, code, missing) {
     if (code !== formCode) {
       form.reset();
       clearPhoto();
@@ -687,11 +747,15 @@
       // Start from what the database has. Powders and noodles are scored as
       // prepared, so their dry values would give a wrong score.
       const facts = factReader(product);
-      const dry = (product.misc_tags || []).includes('en:nutriscore-missing-prepared-nutrition-data');
-      if (facts && facts.has['100g'] && !dry) {
+      if (facts && facts.has['100g'] && !soldDry(product)) {
+        // Numbers copied from a label per serving go back in the same way, so
+        // that they match the package.
+        const perServing = facts.has.serving && facts.serving > 0 && (product.misc_tags || []).includes('en:nutrition-data-per-serving');
+        const per = perServing ? 'serving' : '100g';
+        if (perServing) form.elements.amount.value = number(facts.serving);
         const fill = (name, value) => { if (value !== null) form.elements[name].value = number(value); };
-        for (const [name, key] of Object.entries(BOXES)) fill(name, facts.read(key, '100g'));
-        const salt = facts.read('salt', '100g');
+        for (const [name, key] of Object.entries(BOXES)) fill(name, facts.read(key, per));
+        const salt = facts.read('salt', per);
         if (salt !== null) fill('salt', salt / SALT_PER_SODIUM * 1000);
       }
     }
@@ -700,17 +764,41 @@
     show('nu-label');
     $('nu-label').focus({ preventScroll: true });
     window.scrollTo(0, 0);
+    if (!missing) return;
+    if (!chosenType()) return formFails([MSG.pickType]);
+    const size = form.elements.amount.value;
+    if (missing.length) formFails([['Copy this from the package, for ' + size + ' g or ml.', 'انقل هذا الرقم من العبوة لكل ' + size + ' غ أو مل.']], missing);
   }
 
   function clearErrors() {
     formError.replaceChildren();
     form.querySelectorAll('[aria-invalid]').forEach((box) => box.removeAttribute('aria-invalid'));
+    form.querySelectorAll('.nu-missing').forEach((part) => part.classList.remove('nu-missing'));
   }
 
   function formFails(message, boxes = []) {
     for (const name of boxes) form.elements[name].setAttribute('aria-invalid', 'true');
+    // The message stands at the first part to correct, which is brought into
+    // view: the form is longer than a phone screen.
+    const kind = $('nu-kind');
+    const [first] = form.querySelectorAll('[aria-invalid]');
+    if (message[0] === MSG.pickType) {
+      kind.classList.add('nu-missing');
+      kind.querySelector('.nu-choices').before(formError);
+    } else if (first) {
+      form.querySelectorAll('[aria-invalid]').forEach((box) => box.closest('.nu-field').classList.add('nu-missing'));
+      first.closest('.nu-field').before(formError);
+    } else {
+      form.querySelector('.nu-actions').before(formError);
+    }
     formError.replaceChildren(...message.map((line) => both('p', '', line)));
-    if (boxes.length) form.elements[boxes[0]].focus();
+    if (kind.classList.contains('nu-missing')) {
+      form.elements.type[0].focus({ preventScroll: true });
+      kind.scrollIntoView({ block: 'center' });
+    } else if (first) {
+      first.focus({ preventScroll: true });
+      first.closest('.nu-field').scrollIntoView({ block: 'center' });
+    }
   }
 
   function calculate(event) {
